@@ -185,6 +185,7 @@ svg#edges.hide{opacity:0}
 <div id="diff" role="dialog" aria-label="Diff"><header><b id="diffT"></b><a id="diffEd" href="#" rel="noopener">Open in VS Code</a><button id="diffCp" type="button">Copy git command</button><button id="diffAsk" type="button">Ask</button><button class="x" id="diffX" type="button" aria-label="Close">×</button></header><pre id="diffB"></pre></div>
 <div id="ui"><button id="zout" type="button" aria-label="Zoom out" title="Zoom out (−)">−</button><button id="zin" type="button" aria-label="Zoom in" title="Zoom in (+)">+</button><select id="theme" aria-label="Colour theme" title="Colour theme (T)"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option><option value="pastel">Pastel</option><option value="blueprint">Blueprint</option><option value="neon">Neon</option></select><button id="fit" type="button" title="Fit (0)">Fit</button><button id="tidy" type="button">Tidy</button><button id="reset" type="button">Close all</button></div>
 <script>const DATA=/*__DATA__*/null</script>
+<!--__FUNCTION_VIEW__-->
 <script src="https://cdn.jsdelivr.net/npm/elkjs@0.9.3/lib/elk.bundled.js"></script>
 <script>
 {
@@ -215,7 +216,7 @@ const wide = new Set(); // tables showing every column
 const TROWS = 4;
 function size(n) {
   if (n.kind === "table") { const c = n.columns.length, rows = wide.has(n.id) ? c : Math.min(c, TROWS) + (c > TROWS ? 1 : 0); return [230, 34 + rows * 20 + 8]; }
-  if (n.kind === "file") return [Math.min(360, Math.max(120, fileLabel(n).length * 8.4 + 36)), 36];
+  if (n.kind === "file") return [Math.min(400, Math.max(120, fileLabel(n).length * 8.4 + (n.symbolCount ? 84 : 36))), 36];
   if (n.kind === "actor") return [Math.max(120, n.name.length * 10 + 48), 40];
   if (n.kind === "external") return [184, 66];
   return [214, 76];
@@ -308,6 +309,7 @@ function chgHTML(id) { const c = chg?.get(id); return c ? `<i class="d">+${kilo(
 function fileLabel(n) { return n.kind !== "file" || n.name.length <= 38 ? n.name : n.name.slice(0, 15) + "…" + n.name.slice(-22); }
 function nodeHTML(n) {
   if (n.kind === "table") return tableHTML(n) + chgHTML(n.id);
+  if (n.symbolCount && !cur) return `<b>${esc(fileLabel(n))}</b><span class="fn-count" aria-label="${n.symbolCount} functions and methods">ƒ ${n.symbolCount}</span>`;
   if (chg?.has(n.id)) return `<b>${esc(fileLabel(n))}</b>${n.kind === "file" || n.kind === "actor" ? "" : `<span class="s">${esc(n.summary)}</span>`}${chgHTML(n.id)}`;
   const count = canOpen(n.id) && !isOpen(n.id) ? `<i class="c">${n.tables ? n.tables + " tables" : kilo(n.files || kids.get(n.id).length)}</i>` : "";
   const sum = n.kind === "file" || n.kind === "actor" ? "" : `<span class="s">${esc(n.summary)}</span>`;
@@ -330,6 +332,13 @@ function renderNodes() {
     el.style.setProperty("--heat", cg ? Math.min(1, Math.log10(1 + cg.add + cg.del) / Math.log10(1 + chgMax)).toFixed(2) : 0);
     el.className = `n k-${n.kind}${cg ? " chg" : ""}${cg?.added ? " added" : ""}${isOpen(id) ? " open" : ""}${canOpen(id) && !isOpen(id) ? " can" : ""}${fresh ? " new" : ""}${sel === id ? " sel" : ""}`;
     el.style.zIndex = chains.get(id).length;
+    if (n.symbolCount && (!cur || cg)) {
+      el.tabIndex = 0;
+      el.setAttribute("role", "button");
+      el.setAttribute("aria-label", n.path + (cg ? ", show diff" : ", open function map"));
+    } else if (n.symbolCount) {
+      el.removeAttribute("tabindex"); el.removeAttribute("role"); el.removeAttribute("aria-label");
+    }
     if (fresh) el.style.setProperty("--band", `var(--b${bandOf.get(id)})`);
     el.innerHTML = nodeHTML(n);
     const go = () => Object.assign(el.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
@@ -477,6 +486,7 @@ async function refresh(anchor, focus) {
   setTimeout(() => { svg.classList.remove("hide"); busy = false; }, 440);
 }
 function toggle(id) {
+  if (N.get(id).symbolCount && !cur) { tip.classList.remove("on"); window.atlasFunctions.openFile(N.get(id).path); return; }
   if (N.get(id).kind === "table") { if (N.get(id).columns.length > TROWS) { wide.has(id) ? wide.delete(id) : wide.add(id); refresh(id); } return; }
   if (!canOpen(id)) return;
   if (isOpen(id)) { const drop = (x) => { open.delete(x); (kids.get(x) || []).forEach(drop); }; drop(id); if (sel && !visible(sel)) sel = null; refresh(id); }
@@ -528,6 +538,13 @@ stage.addEventListener("pointerup", (ev) => {
 });
 stage.addEventListener("pointercancel", up);
 stage.addEventListener("dblclick", (ev) => { const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(".n"); if (el) { const id = el.dataset.id; if (chg?.has(id) && N.get(id).kind === "file") { showDiff(N.get(id).path); return; } sel = null; toggle(id); } });
+stage.addEventListener("keydown", (ev) => {
+  const id = ev.target.closest(".n")?.dataset.id;
+  if ((ev.key === "Enter" || ev.key === " ") && N.get(id)?.symbolCount) {
+    ev.preventDefault();
+    if (chg?.has(id)) showDiff(N.get(id).path); else toggle(id);
+  }
+});
 function zoomAt(px, py, f) {
   const k = Math.max(0.12, Math.min(2.5, cam.k * f)); f = k / cam.k;
   cam.x = px - (px - cam.x) * f; cam.y = py - (py - cam.y) * f; cam.k = k; applyCam(false);
@@ -560,7 +577,7 @@ function showTip(id) {
   else if (canOpen(id)) meta = `${kids.get(id).length} inside`;
   if (n.tables) meta = `${n.tables} tables`;
   const where = n.kind === "file" || n.kind === "table" ? `<code>${esc(n.path)}</code>` : n.paths ? `<code>${n.paths.map(esc).join("<br>")}</code>` : "";
-  const how = canOpen(id) ? (isOpen(id) ? "Double-click to close" : "Double-click to open") : "";
+  const how = n.symbolCount && !cur ? `Double-click for ${n.symbolCount} functions and methods` : canOpen(id) ? (isOpen(id) ? "Double-click to close" : "Double-click to open") : "";
   const cg = chg?.get(id);
   const cgHTML = cg ? `<div class="m">${[...cg.files.values()].slice(0, 8).map((f) => `${f.st === "A" ? "new " : f.st === "D" ? "deleted " : ""}${esc(f.p.split("/").pop())} +${f.add} −${f.del}`).join("<br>")}${cg.files.size > 8 ? `<br>…and ${cg.files.size - 8} more` : ""}</div>` : "";
   tip.innerHTML = cgHTML ? `<b>${esc(n.name)}</b><div class="m">+${cg.add} −${cg.del} in ${cg.files.size} file${cg.files.size === 1 ? "" : "s"}${n.kind === "file" ? " · Double-click for the diff" : ""}</div>${cgHTML}` : `<b>${esc(n.name)}</b>${n.summary ? `<p>${esc(n.summary)}</p>` : ""}${where || meta || how ? `<div class="m">${[meta, how].filter(Boolean).map(esc).join(" · ")}</div>${where}` : ""}`;
