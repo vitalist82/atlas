@@ -89,6 +89,7 @@ Hand-placed positions live in the viewer's browser storage. Rebuilding never mov
 ```jsonc
 {
   "name": "Shelf",
+  "typescriptSymbols": true,           // optional: drill into TS/TSX functions and methods with the project's TypeScript compiler
   "framework": "next",                 // optional: Next.js route summaries and client /api calls
   "exclude": ["test/**", "scripts/**"], // globs; node_modules, build, dist, target… are always skipped
   "includeRoots": ["include", "src"],  // optional, C/C++: where <angle> includes are looked up

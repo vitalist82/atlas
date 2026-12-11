@@ -15,6 +15,19 @@ groups, then files.
 leaving an open box merge at a gateway dot on its border, labelled with how they talk (HTTPS, SQL, actions).
 Hover for one line about any box. Drag boxes wherever you like; Atlas remembers where you put them.
 
+**Explore TypeScript functions and methods.** Set `"typescriptSymbols": true` in
+`.atlas/model.json` or pass `--typescript-symbols` for one build. The builder uses the
+mapped project's installed TypeScript compiler (tested with 5.9 and 6.0). In the current
+code view, double-click a file marked **ƒ**, or focus it and press Enter. Select a declaration
+to see its callers, direct calls, JSX components and named event handlers. Follow a card
+into another file, open a line number in VS Code, or copy the browser URL to reopen the view.
+Names and locations are embedded in the HTML, including with `--no-source`.
+
+The map uses static declarations. Calls inside anonymous callbacks appear under the enclosing
+named declaration. Calls through typed callbacks or interface members can have runtime targets;
+the detail view lists those it can identify as unresolved. Module-level expressions and
+external dependencies have no function nodes. Model exclusions also apply to function maps and history.
+
 **See the database.** The datastore holds the real tables: columns, primary and foreign keys, and arrows from
 the code that uses each table. Reads Drizzle, JPA `@Entity`, SQL `CREATE TABLE` and Prisma.
 
@@ -47,7 +60,7 @@ Claude artifact (`/atlas` does this for you); anywhere else, "Copy for Claude Co
 ## Install
 
 ```
-/plugin marketplace add papapitufo/atlas
+/plugin marketplace add vitalist82/atlas
 /plugin install atlas@atlas
 ```
 
@@ -61,7 +74,7 @@ published copy, run `/atlas` again.
 **From a local clone.** Point Claude Code at the folder instead:
 
 ```
-git clone https://github.com/papapitufo/atlas ~/atlas
+git clone https://github.com/vitalist82/atlas ~/atlas
 /plugin marketplace add ~/atlas
 /plugin install atlas@atlas
 ```
@@ -82,7 +95,7 @@ Don't install both the plugin and the linked skill, or `/atlas` will show up twi
 (`extensions/atlas.ts`) that does what the hooks do, so agent turns show up on the second row too.
 
 ```
-pi install git:github.com/papapitufo/atlas     # or a local clone: pi install ~/src/atlas
+pi install git:github.com/vitalist82/atlas     # or a local clone: pi install ~/src/atlas
 ```
 
 Then run `/skill:atlas` in a repo. Start a new session (or `/reload`) after installing. Pi has no artifact

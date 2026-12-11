@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { buildTypeScriptMap } from "./typescript-map.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -584,7 +585,16 @@ const diffs = {};
 if (!args.includes("--no-history") && git(["rev-parse", "--git-dir"])) {
   const n = +(argVal("--commits") || 100), since = argVal("--since");
   const log = git(["log", "--first-parent", "--diff-merges=first-parent", "-M", `-n${n}`, ...(since ? [`--since=${since}`] : []), "--format=%x1e%H%x1f%h%x1f%an%x1f%aI%x1f%s", "--numstat", "--summary"]).toString();
-  const placeOf = (p) => (owner.has(p) ? fid(p) : (leafRules.find((r) => r.res.some((re) => re.test(p))) || {}).id || null);
+  // Deleted files can still belong to a group, but exclusions apply to historical paths too.
+  const excludedPaths = new Map();
+  function excluded(p) {
+    if (!excludedPaths.has(p)) {
+      const slash = p.lastIndexOf("/");
+      excludedPaths.set(p, exclude.some(r => r.test(p) || r.test(p + "/")) || (slash >= 0 && excluded(p.slice(0, slash))));
+    }
+    return excludedPaths.get(p);
+  }
+  const placeOf = (p) => excluded(p) ? null : (owner.has(p) ? fid(p) : (leafRules.find((r) => r.res.some((re) => re.test(p))) || {}).id || null);
   // Fill c.files from `--numstat --summary` lines; changes outside the map only count.
   const readChanges = (c, rest) => {
     const created = new Set(), deleted = new Set();
@@ -597,6 +607,12 @@ if (!args.includes("--no-history") && git(["rev-parse", "--git-dir"])) {
       const br = p.match(/^(.*)\{(.*) => (.*)\}(.*)$/), plain = p.match(/^(.+) => (.+)$/);
       if (br) { from = (br[1] + br[2] + br[4]).replace(/\/\//g, "/"); p = (br[1] + br[3] + br[4]).replace(/\/\//g, "/"); }
       else if (plain) { from = plain[1]; p = plain[2]; }
+      // When a rename crosses the boundary, retain only the visible addition or deletion.
+      if (from && excluded(from)) { created.add(p); from = null; }
+      if (excluded(p)) {
+        if (!from) { c.out++; continue; }
+        p = from; from = null; deleted.add(p);
+      }
       const node = placeOf(p) || (from && placeOf(from));
       if (!node) { c.out++; continue; }
       c.files.push({ p, n: node, add: +m[1] || 0, del: +m[2] || 0, st: created.has(p) ? "A" : deleted.has(p) ? "D" : from ? "R" : "M", ...(from ? { from } : {}) });
@@ -660,7 +676,7 @@ if (!args.includes("--no-history") && git(["rev-parse", "--git-dir"])) {
     const out_ = git(c.turn ? ["diff", "--no-color", "-U3", "-M", c.base, c.head] : ["show", "--format=", "--no-color", "-U3", "-M", "--diff-merges=first-parent", c.h]); if (!out_) continue;
     const onMap = new Set(c.files.map((f) => f.p)), per = {};
     for (const chunk of out_.toString().split(/^(?=diff --git )/m)) {
-      const m = chunk.match(/^diff --git a\/(.+?) b\/(.+)$/m); if (!m || !onMap.has(m[2])) continue;
+      const m = chunk.match(/^diff --git a\/(.+?) b\/(.+)$/m); if (!m || !onMap.has(m[2]) || excluded(m[1]) || excluded(m[2])) continue;
       const body = chunk.length > CAP_FILE ? chunk.slice(0, CAP_FILE) + "\n… (cut)" : chunk;
       per[m[2]] = body; total += body.length;
       const f = c.files.find((x) => x.p === m[2]), hl = body.match(/^@@ -\d+(?:,\d+)? \+(\d+)/m); if (f && hl) f.line = +hl[1];
@@ -715,15 +731,28 @@ if (!args.includes("--no-source") && model.source !== false) {
 }
 
 // 7. The page, and an index of file -> group for tools that map changes onto the map.
+const functionMap = (model.typescriptSymbols || args.includes("--typescript-symbols"))
+  ? buildTypeScriptMap(repo, owner.keys()) : null;
+if (functionMap) {
+  for (const symbol of functionMap.symbols) {
+    const node = nodes.get(fid(symbol.file));
+    node.symbolCount = (node.symbolCount || 0) + 1;
+  }
+  console.log(`TypeScript: ${functionMap.symbols.length} functions and methods, ${functionMap.edges.length} resolved call, JSX and handler sites`);
+}
 const data = {
   name: model.name, theme: model.theme, generated: new Date().toISOString().slice(0, 10),
   root: model.root.id, open: model.open || [], history, source: source ? "source.json" : null,
   nodes: [...nodes.values()],
   edges: [...fileEdges.values()].map((e) => ({ s: e.s, t: e.t, w: e.w, l: [...e.labels] })),
 };
-const tpl = fs.readFileSync(path.join(here, "viewer.html"), "utf8");
+const pageJSON = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
+const functionView = functionMap ? fs.readFileSync(path.join(here, "typescript-view.html"), "utf8")
+  .replace("/*__FUNCTION_DATA__*/", () => pageJSON({ ...functionMap, repo })) : "";
+const tpl = fs.readFileSync(path.join(here, "viewer.html"), "utf8")
+  .replace("<!--__FUNCTION_VIEW__-->", () => functionView);
 fs.mkdirSync(path.dirname(out), { recursive: true });
-fs.writeFileSync(out, tpl.replace("/*__TITLE__*/", () => `${model.name} atlas`).replace("/*__DATA__*/null", () => JSON.stringify(data).replace(/</g, "\\u003c")));
+fs.writeFileSync(out, tpl.replace("/*__TITLE__*/", () => `${model.name} atlas`).replace("/*__DATA__*/null", () => pageJSON(data)));
 if (history?.diffs) fs.writeFileSync(path.join(path.dirname(out), "diffs.json"), JSON.stringify(diffs, (k, v) => (typeof v === "string" ? redact(v) : v)));
 if (source) fs.writeFileSync(path.join(path.dirname(out), "source.json"), JSON.stringify(source.files));
 else fs.rmSync(path.join(path.dirname(out), "source.json"), { force: true });

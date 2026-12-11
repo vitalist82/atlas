@@ -5,7 +5,7 @@
   "type": "module",
   "private": true,
   "license": "MIT",
-  "repository": "https://github.com/papapitufo/atlas",
+  "repository": "https://github.com/vitalist82/atlas",
   "keywords": ["pi-package"],
   "engines": { "node": ">=20" },
   "scripts": {
@@ -15,6 +15,7 @@
     "extensions": ["./extensions/atlas.ts"],
     "skills": ["./skills"]
   },
+  "devDependencies": { "typescript": "~5.9.3" },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*"
   },

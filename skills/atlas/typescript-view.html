@@ -1,0 +1,221 @@
+<style>
+.k-file:has(.fn-count){display:flex;align-items:center;gap:8px;cursor:pointer}
+.fn-count{margin-left:auto;color:var(--ink2,var(--ink));font:12px ui-monospace,monospace;white-space:nowrap;opacity:.75}
+#fn-map{box-sizing:border-box;width:min(1240px,96vw);max-width:96vw;height:min(800px,90vh);max-height:90vh;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);box-shadow:0 12px 70px #0003;font:14px/1.45 Inter,system-ui,sans-serif}
+#fn-map::backdrop{background:#12182266}
+#fn-map[open]{display:flex;flex-direction:column}
+#fn-map *{box-sizing:border-box}
+#fn-map header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 20px;border-bottom:1px solid color-mix(in srgb,var(--line) 32%,transparent)}
+#fn-map h2,#fn-map h3,#fn-map p{margin:0}
+#fn-map h2{font-size:18px}
+#fn-file{font:12px ui-monospace,monospace;overflow-wrap:anywhere;opacity:.78}
+#fn-map button,#fn-map input{font:inherit;color:inherit}
+#fn-map button{cursor:pointer;background:var(--card);border:1px solid color-mix(in srgb,var(--line) 35%,transparent);border-radius:7px;padding:6px 10px}
+#fn-map :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.fn-body{display:grid;grid-template-columns:clamp(185px,21%,255px) 1fr;min-height:0;flex:1}
+.fn-sidebar{min-height:0;display:flex;flex-direction:column;padding:15px 12px;background:var(--card);border-right:1px solid color-mix(in srgb,var(--line) 25%,transparent)}
+#fn-filter{width:100%;padding:7px 9px;border-radius:6px;border:1px solid var(--line);background:var(--bg)}
+#fn-list{overflow:auto;padding:6px 2px}
+#fn-map #fn-list button{display:block;width:100%;text-align:left;overflow-wrap:anywhere;border-color:transparent;font:12px/1.5 ui-monospace,monospace}
+#fn-map #fn-list button[aria-current=true]{border-color:var(--acc);font-weight:bold}
+.fn-work{min-width:0;overflow:auto;padding:20px}
+.fn-work h3{font-size:12px;color:var(--ink);font-weight:600;opacity:.73;margin-bottom:12px!important}
+#fn-graph{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr) minmax(0,1fr);column-gap:clamp(16px,3vw,42px);align-items:start}
+#fn-wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:var(--line)}
+.fn-column{min-width:0;position:relative;align-self:stretch;display:grid;grid-template-rows:auto 1fr}
+.fn-column>div{align-self:center}
+#fn-in,#fn-out{max-height:min(63vh,560px);overflow-y:auto;scrollbar-width:thin;padding-right:4px}
+.fn-card{background:var(--card);border:1px solid color-mix(in srgb,var(--line) 38%,transparent);border-radius:9px;padding:9px 10px;margin-bottom:8px;overflow-wrap:anywhere}
+.fn-card strong,#fn-map .fn-card button{font:600 13px/1.35 ui-monospace,monospace;overflow-wrap:anywhere}
+#fn-map .fn-card button{background:transparent;text-align:left;padding:0;border:0}
+.fn-card small{display:block;font:11px/1.5 ui-monospace,monospace;opacity:.8;margin-top:3px}
+#fn-map a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.fn-sites{margin-top:5px;font-size:12px}
+#fn-current{border:2px solid var(--acc)}
+.fn-empty{font-size:12px;opacity:.72}
+#fn-indirect{margin-top:18px;font-size:13px;border-top:1px solid color-mix(in srgb,var(--line) 28%,transparent);padding-top:12px}
+#fn-indirect summary{cursor:pointer}
+@media(max-width:800px){.fn-body{display:flex;flex-direction:column}.fn-sidebar{max-height:26%;border:0;border-bottom:1px solid var(--line);padding:8px 12px}#fn-list{display:flex;gap:5px;flex-shrink:0;max-height:64px}#fn-map #fn-list button{width:auto;min-width:max-content}.fn-work{flex:1;padding:12px}}
+@media(max-width:600px){#fn-graph{display:flex;flex-direction:column;gap:12px}.fn-column{width:100%}.fn-selected{order:-1}#fn-wires{display:none}#fn-in,#fn-out{max-height:none;overflow:visible}#fn-map header{padding:10px 12px}}
+</style>
+<dialog id="fn-map" aria-labelledby="fn-title">
+  <header><div><h2 id="fn-title">Function map</h2><p id="fn-file"></p></div><button id="fn-close" type="button">Back to Atlas</button></header>
+  <div class="fn-body">
+    <aside class="fn-sidebar"><input id="fn-filter" aria-label="Filter functions in this file" placeholder="Find in this file" type="search"><nav id="fn-list" aria-label="File declarations"></nav></aside>
+    <div class="fn-work">
+      <div id="fn-graph">
+        <svg id="fn-wires" aria-hidden="true"><defs><marker id="fn-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8" fill="none" stroke="currentColor"/></marker></defs><g></g></svg>
+        <section class="fn-column"><h3>Callers</h3><div id="fn-in"></div></section>
+        <section class="fn-column fn-selected"><h3>Selected declaration</h3><div id="fn-current" class="fn-card" tabindex="-1"></div></section>
+        <section class="fn-column"><h3>Calls and references</h3><div id="fn-out"></div></section>
+      </div>
+      <details id="fn-indirect" hidden><summary></summary><div></div></details>
+    </div>
+  </div>
+</dialog>
+<script type="application/json" id="fn-data">/*__FUNCTION_DATA__*/</script>
+<script>
+(() => {
+  const byId = id => document.getElementById(id);
+  const dialog = byId("fn-map"), filter = byId("fn-filter");
+  const files = new Map(), incoming = new Map(), outgoing = new Map(), indirect = new Map();
+  let data, current, frame, lastFile;
+  function append(map, key, value) {
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(value);
+  }
+  // The architecture view pays for the symbol index only when someone opens a file.
+  function load() {
+    if (data) return;
+    data = JSON.parse(byId("fn-data").textContent);
+    data.symbols.forEach((s, i) => append(files, s.file, i));
+    for (const edge of data.edges) { append(outgoing, edge[0], edge); append(incoming, edge[1], edge); }
+    for (const site of data.unresolved) append(indirect, site[0], site);
+  }
+  function element(tag, text, cls) {
+    const el = document.createElement(tag);
+    if (text !== undefined) el.textContent = text;
+    if (cls) el.className = cls;
+    return el;
+  }
+  function sourceLink(file, line) {
+    const a = element("a", "L" + line);
+    const full = (data.repo + "/" + file).replace(/\\/g,"/").split("/").map(encodeURIComponent).join("/");
+    a.href = "vscode://file/" + full.replace(/^([A-Za-z])%3A\//, "$1:/") + ":" + line;
+    a.title = file + ":" + line;
+    a.setAttribute("aria-label", "Open " + a.title + " in VS Code");
+    return a;
+  }
+  // Give long identifiers natural breaks without changing their accessible or copied names.
+  function identifier(el, name) {
+    const parts = name.split(/(?<=[a-z0-9.])(?=[A-Z])|(?<=\.)/);
+    el.replaceChildren();
+    parts.forEach((part,i) => { if (i) el.append(element("wbr")); el.append(part); });
+    return el;
+  }
+  function choose(id) {
+    const s = data.symbols[id];
+    const query = new URLSearchParams({ file: s.file, symbol: s.name, line: String(s.line) });
+    window.history.replaceState(null, "", "#" + query);
+    show(id);
+  }
+  function showFile(file) {
+    load();
+    const first = files.get(file)?.[0];
+    if (first !== undefined) choose(first);
+  }
+  function symbolButton(id, label) {
+    const button = identifier(element("button"),label);
+    button.setAttribute("aria-label",label);
+    button.type = "button";
+    button.onclick = () => choose(id);
+    return button;
+  }
+  function listDeclarations() {
+    const s = data.symbols[current], list = byId("fn-list");
+    const query = filter.value.trim().toLowerCase();
+    list.replaceChildren();
+    for (const id of files.get(s.file)) {
+      const symbol = data.symbols[id];
+      if (!symbol.name.toLowerCase().includes(query)) continue;
+      const button = symbolButton(id, symbol.name);
+      button.title = symbol.kind + " · line " + symbol.line;
+      if (id === current) button.setAttribute("aria-current", "true");
+      list.append(button);
+    }
+    if (!list.childElementCount) list.append(element("p","No matching declarations.","fn-empty"));
+  }
+  function renderNeighbors(isIncoming) {
+    const list = byId(isIncoming ? "fn-in" : "fn-out");
+    const edges = (isIncoming ? incoming : outgoing).get(current) || [];
+    const peers = new Map();
+    for (const [from,to,relation,line] of edges) {
+      const id = isIncoming ? from : to;
+      if (!peers.has(id)) peers.set(id,new Map());
+      const sites = peers.get(id);
+      if (!sites.has(relation)) sites.set(relation,new Set());
+      sites.get(relation).add(line);
+    }
+    list.replaceChildren();
+    if (!peers.size) list.append(element("p",isIncoming ? "No resolved callers on the map." : "No resolved calls on the map.","fn-empty"));
+    list.scrollTop = 0;
+    for (const [id, sites] of peers) {
+      const s = data.symbols[id], card = element("div",undefined,"fn-card");
+      const location = element("small", s.file.split("/").slice(-2).join("/"));
+      location.title = s.file;
+      card.append(symbolButton(id,s.name),location);
+      for (const [label,lines] of sites) {
+        const row = element("div",label + " ","fn-sites");
+        for (const line of lines) row.append(sourceLink(isIncoming ? s.file : data.symbols[current].file,line)," ");
+        card.append(row);
+      }
+      list.append(card);
+    }
+  }
+  function draw() {
+    const group = byId("fn-wires").querySelector("g");
+    group.replaceChildren();
+    if (!dialog.open || !byId("fn-wires").clientWidth) return;
+    const origin = byId("fn-graph").getBoundingClientRect();
+    const center = byId("fn-current").getBoundingClientRect();
+    for (const card of dialog.querySelectorAll("#fn-in .fn-card, #fn-out .fn-card")) {
+      const peer = card.getBoundingClientRect();
+      const bounds = card.parentNode.getBoundingClientRect(), middle = peer.top + peer.height/2;
+      if (middle < bounds.top || middle > bounds.bottom) continue;
+      const left = card.parentNode.id === "fn-in";
+      const from = left ? peer : center, to = left ? center : peer;
+      const x = from.right - origin.left, y = from.top + from.height/2 - origin.top;
+      const end = to.left - origin.left, bottom = to.top + to.height/2 - origin.top, mid = (x + end)/2;
+      const wire = document.createElementNS("http://www.w3.org/2000/svg","path");
+      wire.setAttribute("d","M"+x+" "+y+" C"+mid+" "+y+" "+mid+" "+bottom+" "+end+" "+bottom);
+      wire.setAttribute("stroke","currentColor"); wire.setAttribute("fill","none"); wire.setAttribute("marker-end","url(#fn-arrow)");
+      group.append(wire);
+    }
+  }
+  function redraw() { cancelAnimationFrame(frame); frame = requestAnimationFrame(draw); }
+  new ResizeObserver(redraw).observe(byId("fn-graph"));
+  for (const id of ["fn-in","fn-out"]) byId(id).addEventListener("scroll",redraw,{passive:true});
+  function show(id) {
+    const s = data.symbols[id];
+    current = id;
+    if (lastFile !== s.file) filter.value = "";
+    lastFile = s.file;
+    byId("fn-file").textContent = s.file;
+    const selected = byId("fn-current"), meta = element("small",s.kind + " · ");
+    meta.append(sourceLink(s.file,s.line));
+    selected.replaceChildren(identifier(element("strong"),s.name),meta);
+    listDeclarations(); renderNeighbors(true); renderNeighbors(false);
+    const sites = indirect.get(id) || [], details = byId("fn-indirect");
+    details.hidden = !sites.length; details.open = false;
+    details.querySelector("summary").textContent = "Unresolved targets (" + sites.length + ")";
+    const entries = details.querySelector("div");
+    entries.replaceChildren();
+    for (const [,name,relation,line] of sites) {
+      const row = element("div",relation + " " + name + " ");
+      row.append(sourceLink(s.file,line)); entries.append(row);
+    }
+    if (!dialog.open) dialog.showModal(); else selected.focus({preventScroll:true});
+    dialog.querySelector(".fn-work").scrollTop = 0;
+    redraw();
+  }
+  function openLink() {
+    const q = new URLSearchParams(location.hash.slice(1)), file = q.get("file");
+    if (!file) return;
+    load();
+    const ids = files.get(file);
+    if (!ids) return;
+    const named = ids.filter(i => data.symbols[i].name === q.get("symbol"));
+    show(named.find(i => data.symbols[i].line === Number(q.get("line"))) ?? named[0] ?? ids[0]);
+  }
+  byId("fn-close").onclick = () => dialog.close();
+  dialog.addEventListener("close", () => {
+    if (new URLSearchParams(location.hash.slice(1)).has("file")) window.history.replaceState(null,"",location.pathname + location.search);
+  });
+  // Atlas has document-wide shortcuts for zoom and history. Keep keyboard navigation inside the detail view.
+  dialog.addEventListener("keydown",ev => ev.stopPropagation());
+  filter.addEventListener("input",listDeclarations);
+  window.atlasFunctions = { openFile: showFile };
+  window.addEventListener("hashchange",openLink);
+  openLink();
+})();
+</script>
