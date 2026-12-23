@@ -3,15 +3,22 @@
   "framework": "next",
   "exclude": ["test/**", "**/*.test.ts", "scripts/**", "*.config.*", "next-env.d.ts"],
   "open": ["world"],
+  "workflows": [
+    { "id": "borrow", "name": "Borrow a book", "summary": "From the borrow action to the saved loan.", "steps": [
+      { "file": "app/loans/actions.ts", "name": "Identify the member", "text": "Pass the book and current member to the lending rules." },
+      { "file": "lib/loans/request.ts", "name": "Check the limit and record the loan", "text": "Check outstanding loans, calculate the due date and mark the book unavailable." },
+      { "file": "db/schema.ts", "name": "Inspect the stored records", "text": "The loans table connects members to books." }
+    ]}
+  ],
   "root": { "id": "world", "kind": "world", "name": "Shelf", "children": [
     { "id": "members", "kind": "actor", "name": "Members", "summary": "People borrowing and lending books" },
     { "id": "staff", "kind": "actor", "name": "Staff", "summary": "Moderators and support" },
-    { "id": "shelf", "kind": "system", "name": "Shelf", "summary": "Neighbours lend each other books", "children": [
-      { "id": "web", "kind": "container", "name": "Website", "summary": "What members see and use", "children": [
+    { "id": "shelf", "kind": "system", "name": "Shelf", "summary": "Neighbours lend each other books", "entry": "app/page.tsx", "children": [
+      { "id": "web", "kind": "container", "name": "Website", "summary": "What members see and use", "entry": "app/page.tsx", "children": [
         { "id": "web-browse", "name": "Browse", "summary": "Search, book pages, nearby shelves",
           "paths": ["app/page.tsx", "app/search/**", "app/books/**", "app/near/**"] },
         { "id": "web-loans", "name": "Loans", "summary": "Request, accept, return, remind",
-          "paths": ["app/loans/**"] },
+          "entry": "actions.ts", "paths": ["app/loans/**"] },
         { "id": "web-account", "name": "Account", "summary": "Sign-in, profile, membership",
           "paths": ["app/login/**", "app/me/**", "app/join/**"] },
         { "id": "web-ui", "name": "Components", "summary": "Shared buttons, cards, layout",
@@ -27,7 +34,7 @@
         { "id": "srv-api", "name": "API", "summary": "Routes the website and webhooks call",
           "paths": ["app/api/**"] },
         { "id": "srv-loans", "name": "Loan rules", "summary": "Who can borrow what, for how long",
-          "paths": ["lib/loans/**"] },
+          "entry": "request.ts", "paths": ["lib/loans/**"] },
         { "id": "srv-catalog", "name": "Catalog", "summary": "Search, covers, reviews, AI blurbs",
           "paths": ["lib/catalog/**"] },
         { "id": "srv-billing", "name": "Billing", "summary": "Membership checkout and payment records",

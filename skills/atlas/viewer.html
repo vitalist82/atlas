@@ -4,8 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>/*__TITLE__*/</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE work: an architect's map, almost no words
    IDEA nested boxes you open in place, like a set of drawers
@@ -170,31 +168,68 @@ svg#edges.hide{opacity:0}
 #ui button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 #hint{position:fixed;left:16px;bottom:22px;color:var(--mute);font-size:13px;z-index:5;transition:opacity .4s}
 #load{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute)}
+#graph-nav{position:fixed;z-index:5;left:16px;top:12px;display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid color-mix(in srgb,var(--line) 25%,transparent);border-radius:8px;padding:8px 12px}
+#graph-nav a{color:inherit;text-underline-offset:3px}
+#graph-nav label{display:flex;gap:4px;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.n,#world.ease,svg#edges{transition:none}}
 </style>
 </head>
 <body>
+<div id="canvas" hidden>
+<nav id="graph-nav"><a id="back-reader" href="#">← Back to reader</a><label><input id="overview-edges" type="checkbox">Overview arrows</label></nav>
 <div id="load">Laying out…</div>
 <div id="stage"><div id="world"><svg id="edges"></svg></div></div>
 <div id="tip"></div>
-<div id="hint">Double-click a box to open it. Drag to move. Scroll or +/− to zoom. Right-click to ask. Pick a commit below to see what changed.</div>
+<div id="hint">Select a box for arrows. Double-click to open it. Drag to move. Scroll or +/− to zoom. Right-click to ask.</div>
 <div id="menu" role="menu"></div>
 <div id="ask" role="dialog" aria-label="Ask about this box"><header><b id="askT"></b><button id="askX" type="button" aria-label="Close">×</button></header><div class="log" id="askLog"></div><form id="askF"><input id="askI" autocomplete="off" placeholder="Ask about this…"><button type="submit">Ask</button></form></div>
 <div id="cap"><b id="capT"></b><span id="capM"></span><button id="openChg" type="button">Open changes</button></div>
 <div id="tl"><div id="lanes"><div class="lane" id="laneT"><span class="lbl">Claude</span><div id="tticks" class="ticks t" role="toolbar" aria-label="Claude turns"></div></div><div class="lane" id="laneC"><span class="lbl">Commits</span><div id="ticks" class="ticks" role="toolbar" aria-label="Commits"></div></div></div><button id="now" type="button" class="on" title="Back to the current code (Esc)">Now</button></div>
 <div id="diff" role="dialog" aria-label="Diff"><header><b id="diffT"></b><a id="diffEd" href="#" rel="noopener">Open in VS Code</a><button id="diffCp" type="button">Copy git command</button><button id="diffAsk" type="button">Ask</button><button class="x" id="diffX" type="button" aria-label="Close">×</button></header><pre id="diffB"></pre></div>
 <div id="ui"><button id="zout" type="button" aria-label="Zoom out" title="Zoom out (−)">−</button><button id="zin" type="button" aria-label="Zoom in" title="Zoom in (+)">+</button><select id="theme" aria-label="Colour theme" title="Colour theme (T)"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option><option value="pastel">Pastel</option><option value="blueprint">Blueprint</option><option value="neon">Neon</option></select><button id="fit" type="button" title="Fit (0)">Fit</button><button id="tidy" type="button">Tidy</button><button id="reset" type="button">Close all</button></div>
+</div>
 <script>const DATA=/*__DATA__*/null</script>
 <!--__FUNCTION_VIEW__-->
-<script src="https://cdn.jsdelivr.net/npm/elkjs@0.9.3/lib/elk.bundled.js"></script>
 <script>
-{
-const D = DATA, elk = new ELK();
+const D = DATA;
+const canvas = document.getElementById("canvas");
 const N = new Map(D.nodes.map((n) => [n.id, n]));
 const kids = new Map();
 for (const n of D.nodes) if (n.parent) (kids.get(n.parent) || kids.set(n.parent, []).get(n.parent)).push(n.id);
 const chain = (id) => { const c = []; for (let n = N.get(id); n; n = N.get(n.parent)) c.unshift(n.id); return c; };
 const chains = new Map(D.nodes.map((n) => [n.id, chain(n.id)]));
+// Both views use the same tree and theme. Only the canvas needs fonts and ELK.
+const themeSel = document.getElementById("theme"), THEMES = [...themeSel.options].map((o) => o.value);
+function setTheme(t) {
+  if (!THEMES.includes(t)) t = "auto";
+  themeSel.value = t;
+  t === "auto" ? delete document.documentElement.dataset.theme : (document.documentElement.dataset.theme = t);
+  try { localStorage.setItem("atlas:theme", t); } catch {}
+}
+try { setTheme(localStorage.getItem("atlas:theme") || D.theme || "auto"); } catch { setTheme(D.theme || "auto"); }
+themeSel.onchange = () => { setTheme(themeSel.value); themeSel.blur(); };
+
+function loadGraph() {
+  if (document.getElementById("elk-script")) return;
+  document.getElementById("load").textContent = "Laying out…";
+  const fonts = document.createElement("link");
+  fonts.rel = "stylesheet";
+  fonts.href = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap";
+  const script = document.createElement("script");
+  script.id = "elk-script";
+  script.src = "https://cdn.jsdelivr.net/npm/elkjs@0.9.3/lib/elk.bundled.js";
+  script.onload = startGraph;
+  script.onerror = () => {
+    document.getElementById("load").textContent = "Could not load the graph layout. Check your connection or return to the reader.";
+    script.remove();
+    fonts.remove();
+  };
+  document.head.append(fonts, script);
+}
+function startGraph() {
+const elk = new ELK();
+const overview = document.getElementById("overview-edges");
+overview.onchange = renderEdges;
 const KEY = "atlas:" + D.name;
 let open = new Set([D.root, ...D.open]);
 // Boxes always start closed. What's remembered is where you put things: positions relative to the parent box.
@@ -378,8 +413,11 @@ function port(box, other) {
 // Bundle: every visible edge becomes one trunk between the two children of its lowest common box, plus thin branches inside open boxes.
 function bundles() {
   const trunks = new Map(), branches = new Map();
+  if (!overview.checked && !sel) return { trunks, branches };
   for (const e of visibleEdges()) {
     const A = chains.get(e.a), B = chains.get(e.b);
+    // Filter before bundling so an unrelated file sharing a gateway stays hidden.
+    if (!overview.checked && A.includes(sel) === B.includes(sel)) continue;
     let i = 0; while (A[i] === B[i]) i++;
     const ca = A[i], cb = B[i], fwd = ca < cb, k = fwd ? ca + "|" + cb : cb + "|" + ca;
     const t = trunks.get(k) || trunks.set(k, { box: A[i - 1], a: fwd ? ca : cb, b: fwd ? cb : ca, ab: 0, ba: 0, w: 0, l: new Set(), ends: new Set() }).get(k);
@@ -401,7 +439,7 @@ function renderEdges() {
   const { trunks, branches } = bundles();
   const sw = (w) => Math.min(4, 1.1 + Math.log2(w) * 0.45).toFixed(2);
   const end = (box, other) => (isOpen(box) ? port(box, other) : side(pos.get(box), pos.get(other)));
-  const hotTrunk = (t) => hot && (t.a === sel || t.b === sel || t.ends.has(sel));
+  const hotTrunk = (t) => hot && (!overview.checked || t.a === sel || t.b === sel || t.ends.has(sel));
   let paths = "", dots = "", labels = "";
   // quiet: inside a box only its strong connections show, and utility hubs stay silent, until something is selected
   const maxW = new Map();
@@ -446,7 +484,12 @@ function renderEdges() {
 }
 function hotSet() {
   const s = new Set([sel]);
-  for (const e of visibleEdges()) { if (e.a === sel) s.add(e.b); if (e.b === sel) s.add(e.a); }
+  for (const e of visibleEdges()) {
+    const a = chains.get(e.a), b = chains.get(e.b);
+    if (a.includes(sel) === b.includes(sel)) continue;
+    for (const id of a) s.add(id);
+    for (const id of b) s.add(id);
+  }
   for (const id of chains.get(sel)) s.add(id);
   return s;
 }
@@ -597,24 +640,13 @@ const zoomMid = (f) => zoomAt(innerWidth / 2, innerHeight / 2, f);
 document.getElementById("zin").onclick = () => zoomMid(1.25);
 document.getElementById("zout").onclick = () => zoomMid(0.8);
 addEventListener("keydown", (ev) => {
-  if (ev.target.closest?.("input,textarea,select")) return;
+  if (canvas.hidden || ev.target.closest?.("input,textarea,select")) return;
   if (ev.key === "Escape") { sel = null; paintSelection(); }
   if ((ev.key === "t" || ev.key === "T") && !ev.metaKey && !ev.ctrlKey && !ev.altKey) setTheme(THEMES[(THEMES.indexOf(themeSel.value) + 1) % THEMES.length]);
   if ((ev.key === "f" || ev.key === "0") && !ev.metaKey && !ev.ctrlKey) fitAll();
   if ((ev.key === "+" || ev.key === "=") && !ev.metaKey && !ev.ctrlKey) zoomMid(1.25);
   if ((ev.key === "-" || ev.key === "_") && !ev.metaKey && !ev.ctrlKey) zoomMid(0.8);
 });
-// Colour themes. Auto follows the system's light/dark; the choice is shared by every atlas on this browser.
-const themeSel = document.getElementById("theme"), THEMES = [...themeSel.options].map((o) => o.value);
-function setTheme(t) {
-  if (!THEMES.includes(t)) t = "auto";
-  themeSel.value = t;
-  t === "auto" ? delete document.documentElement.dataset.theme : (document.documentElement.dataset.theme = t);
-  try { localStorage.setItem("atlas:theme", t); } catch {}
-}
-try { setTheme(localStorage.getItem("atlas:theme") || D.theme || "auto"); } catch { setTheme(D.theme || "auto"); }
-themeSel.onchange = () => { setTheme(themeSel.value); themeSel.blur(); };
-
 // History: pick a commit (or drag across a range) to light up what changed.
 // Two rows: commits, and Claude turns (recorded by the plugin's hook). A selection lives in one row.
 const H = D.history, ticks = document.getElementById("ticks"), tticks = document.getElementById("tticks");
@@ -683,7 +715,7 @@ if (LANES.c.length || LANES.t.length) {
   }
   document.getElementById("now").onclick = () => setSpan(null);
   addEventListener("keydown", (ev) => {
-    if (ev.target.closest?.("input,select")) return;
+    if (canvas.hidden || ev.target.closest?.("input,select")) return;
     const L = cur?.lane || (LANES.c.length ? "c" : "t"), el = laneEl[L], last = LANES[L].length - 1;
     if (ev.key === "ArrowLeft") { const i = cur ? Math.max(0, cur.a - 1) : last; setSpan(i, i, L); el.children[i]?.scrollIntoView({ inline: "nearest" }); }
     if (ev.key === "ArrowRight" && cur) { if (cur.b >= last) setSpan(null); else { setSpan(cur.b + 1, cur.b + 1, L); el.children[cur.b]?.scrollIntoView({ inline: "nearest" }); } }
@@ -884,7 +916,7 @@ async function send(q, shown, extra = "") {
 }
 document.getElementById("askF").addEventListener("submit", (ev) => { ev.preventDefault(); const i = document.getElementById("askI"); const q = i.value.trim(); if (q) { i.value = ""; send(q); } });
 document.getElementById("askX").onclick = () => { ctrl?.abort(); ask.classList.remove("on"); };
-addEventListener("keydown", (ev) => { if (ev.key === "Escape") { hideMenu(); if (diffBox.classList.contains("on")) diffBox.classList.remove("on"); else if (cur && !sel) setSpan(null); } });
+addEventListener("keydown", (ev) => { if (!canvas.hidden && ev.key === "Escape") { hideMenu(); if (diffBox.classList.contains("on")) diffBox.classList.remove("on"); else if (cur && !sel) setSpan(null); } });
 
 (async () => {
   pos = await layout();
@@ -893,5 +925,6 @@ addEventListener("keydown", (ev) => { if (ev.key === "Escape") { hideMenu(); if 
 })();
 }
 </script>
+<!--__READER__-->
 </body>
 </html>

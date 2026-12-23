@@ -6,15 +6,16 @@ argument-hint: "[repo path] [refresh]"
 
 # Atlas
 
-The person wants to *see* a codebase, not read about it. The page is a canvas of boxes. Double-click opens a
-box in place, arrows attach to the deepest open box, and arrows leaving an open box merge at a gateway dot on
-its border. Hovering shows one line. Your job is the **meaning**. The builder works out the **facts**.
+Help the person find the first file to read, follow a real action and understand what a change might affect.
+The page opens in **Structure** with a searchable tree, entry files and connections for the selection.
+**Workflows** shows the actions you describe. **Full graph** opens the canvas, history and Ask menu.
+Select a box for its arrows or enable **Overview arrows** for the wider map.
 
 Files in this skill's folder (the base directory shown when this skill loads):
 - `build.mjs`: scans the repo (JS/TS, Java/Kotlin, Python, C/C++, Go, and Apex classes/triggers and Lightning Web
   Components for Salesforce DX), places every file in your groups, derives arrows
   from real imports, detects outside services, and writes `atlas.html` + `index.json` beside the model.
-- `viewer.html`: the page. **Don't restyle or edit it** for a single repo.
+- `reader.mjs`, `reader.html` and `viewer.html` implement the shared page. Keep project details in the model.
 - `examples/shelf.json`: a complete model of a made-up Next.js app (website, admin, server, database,
   outside services). Read it before writing your first model.
 
@@ -32,7 +33,12 @@ Files in this skill's folder (the base directory shown when this skill loads):
    - **Levels:** the system → containers a person would name (Frontend, Admin, Server, Database) → 3–8
      groups each → files. Nest a group only when it has 15+ files *and* clear parts.
    - **Words:** names are 1–3 words. Summaries are 10 words or fewer, say what the box *does*, and carry
-     no filler or jargon. Nothing else is written on the page.
+     no filler or jargon.
+   - **Starting points:** set `entry` on important groups. Pick the route, handler or coordinator that
+     explains the action, and give it a useful note. Use `section` to organize siblings when helpful.
+   - **Workflows:** trace the most important actions through the code. Give each a short, ordered path
+     through concrete files. Include validation, failure and recovery where they matter. Check the code
+     before describing the sequence. Imports alone cannot establish execution order. See [reading paths](#reading-paths).
    - **People and outside services:** actors (who uses it) and an `outside` group of external services
      with `detect` rules, so arrows to them come from real code.
    - **Links:** add the arrows code can't show: people → the box they use, schedulers → job endpoints,
@@ -51,7 +57,9 @@ Files in this skill's folder (the base directory shown when this skill loads):
    ```
    Repeat until **0 unplaced** and no warnings you can't explain. Read the `connections` list. It should
    tell the story you meant: frontend → server → database, jobs → outside services. If a group connects to
-   everything, split it or make it quiet. If it connects to nothing, merge it.
+   everything, split it or make it quiet. Review the groups with more than 35 directly owned files.
+   Split them by responsibility where that helps a reader. Check each authored starting point and workflow
+   after a refresh, including links to files that moved.
 5. **Publish** `<repo>/.atlas/atlas.html` (as index.html, plus `diffs.json` and `source.json` if written) as a private artifact titled "<Name> atlas", if an artifact publishing
    tool is available (republish to the same artifact on refresh). Otherwise give the person the file path to
    open in a browser.
@@ -93,13 +101,13 @@ Hand-placed positions live in the viewer's browser storage. Rebuilding never mov
   "framework": "next",                 // optional: Next.js route summaries and client /api calls
   "exclude": ["test/**", "scripts/**"], // globs; node_modules, build, dist, target… are always skipped
   "includeRoots": ["include", "src"],  // optional, C/C++: where <angle> includes are looked up
-  "open": ["world"],                   // keep as is: the page starts at the top level
+  "open": ["world"],                   // initially expanded boxes in Full graph
   "theme": "auto",                     // optional default: auto | light | dark | pastel | blueprint | neon (readers can switch)
   "root": { "id": "world", "kind": "world", "name": "Shelf", "children": [
     { "id": "members", "kind": "actor", "name": "Members", "summary": "People borrowing and lending books" },
     { "id": "shelf", "kind": "system", "name": "Shelf", "summary": "Neighbours lend each other books", "children": [
       { "id": "web", "kind": "container", "name": "Website", "summary": "What members see", "children": [
-        { "id": "web-browse", "name": "Browse", "summary": "Search, book pages, nearby shelves",
+        { "id": "web-browse", "name": "Browse", "summary": "Search, book pages, nearby shelves", "entry": "app/page.tsx",
           "paths": ["app/page.tsx", "app/books/**"] }           // a group that owns files: first match wins, in tree order
       ]},
       { "id": "shared", "quiet": true, "name": "Shared helpers", "summary": "…", "paths": ["lib/*.ts"] },
@@ -123,6 +131,27 @@ Kinds: `world` (the canvas), `actor`, `system`, `container`, `group` (default be
 `"packages": ["software.amazon.awssdk.*"]`. Go
 package globs are full module paths: `"packages": ["github.com/aws/aws-sdk-go-v2/**"]`. A datastore with no files of its own can use `detect` (for example
 `"text": "JpaRepository<"`).
+
+### Reading paths
+
+These fields are optional. A `world` with a single `system` opens at that system and lists its siblings
+as context. A world with its own entry or several systems opens at the root. Other roots work directly.
+
+- Set `entry` on a group to show **Start here**. Use a mapped file in that branch. Without an entry,
+  **Suggested start** appears for a sole file or a unique `main`, `__main__` or `index` filename stem.
+- Give siblings the same `section` to present them together without adding another nesting level.
+- Put `workflows` at the top level as an array, or name a JSON file beside the model containing that array.
+  Each workflow needs a unique string `id`, a `name`, and one or more `steps`. A `summary` is optional.
+  Each step needs a `name` and `file`. Add `text` for the explanation, `alternative` for a second file
+  or `symbol` for the exact declaration name in the first file, such as `Ledger.read`. A symbol requires
+  TypeScript indexing and a single matching declaration. File-only steps work in every language.
+- Paths use forward slashes. Exact repo-relative paths take priority over suffixes. A suffix must be
+  unique in the entry's branch or across the whole map for workflow steps. Broken links fail the build.
+
+See the loan workflow in [Shelf](examples/shelf.json). For a local comparison, keep a previous export at
+`before.local/atlas.html` beside the output. The reader links to it when present at build time.
+
+### Language notes
 
 **C/C++:** arrows come from `#include`. A quoted include looks next to the including file first, then at the
 include roots; an angle include only looks at the roots, as the compiler does. The roots default to the repo
