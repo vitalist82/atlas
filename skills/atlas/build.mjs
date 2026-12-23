@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { buildTypeScriptMap } from "./typescript-map.mjs";
 import { prepareReader } from "./reader.mjs";
+import { readPending } from "./pending.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -32,14 +33,16 @@ const SKIP = ["node_modules", "dist", "build", "target", "out", ".next", "covera
 const exclude = (model.exclude || []).map(globRe);
 
 // 1. Files
+const skipPath = (name, rel) => name.startsWith(".") || SKIP.includes(name) || exclude.some((r) => r.test(rel) || r.test(rel + "/"));
+const isSource = (rel) => exts.includes(path.extname(rel)) && !rel.endsWith(".d.ts") && (!APEX_DIR[path.extname(rel)] || isApex(rel));
 const files = [], packageJsons = [];
 (function walk(dir) {
   for (const e of fs.readdirSync(path.join(repo, dir), { withFileTypes: true })) {
     const rel = dir ? `${dir}/${e.name}` : e.name;
-    if (e.name.startsWith(".") || SKIP.includes(e.name) || exclude.some((r) => r.test(rel) || r.test(rel + "/"))) continue;
+    if (skipPath(e.name, rel)) continue;
     if (e.name === "package.json") packageJsons.push(rel);
     if (e.isDirectory()) walk(rel);
-    else if (exts.includes(path.extname(e.name)) && !e.name.endsWith(".d.ts") && (!APEX_DIR[path.extname(e.name)] || isApex(rel))) files.push(rel);
+    else if (isSource(rel)) files.push(rel);
   }
 })("");
 const fileSet = new Set(files);
@@ -580,12 +583,13 @@ for (const x of externals) if (!usedExternal.has(x.id)) warnings.push(`outside s
 // 6b. History: the last N commits (first parent), each change placed on the map, arrows that appeared or went away,
 // and the diffs in a side file the page loads only when asked. Off with --no-history; --commits N, --since DATE.
 const argVal = (k) => { const i = args.indexOf(k); return i > -1 ? args[i + 1] : null; };
-const git = (a, input) => { const r = spawnSync("git", ["-C", repo, ...a], { input, maxBuffer: 1 << 30 }); return r.status === 0 ? r.stdout : null; };
-let history = null;
+const git = (a, input) => { const r = spawnSync("git", ["--no-optional-locks", "-C", repo, ...a], { input, maxBuffer: 1 << 30 }); return r.status === 0 ? r.stdout : null; };
+const CAP_FILE = 30000, CAP_ALL = +(argVal("--diff-cap") || 3e6);
+let history = null, working = null;
 const diffs = {};
 if (!args.includes("--no-history") && git(["rev-parse", "--git-dir"])) {
   const n = +(argVal("--commits") || 100), since = argVal("--since");
-  const log = git(["log", "--first-parent", "--diff-merges=first-parent", "-M", `-n${n}`, ...(since ? [`--since=${since}`] : []), "--format=%x1e%H%x1f%h%x1f%an%x1f%aI%x1f%s", "--numstat", "--summary"]).toString();
+  const log = git(["log", "--first-parent", "--diff-merges=first-parent", "-M", `-n${n}`, ...(since ? [`--since=${since}`] : []), "--format=%x1e%H%x1f%h%x1f%an%x1f%aI%x1f%s", "--numstat", "--summary"])?.toString() || "";
   // Deleted files can still belong to a group, but exclusions apply to historical paths too.
   const excludedPaths = new Map();
   function excluded(p) {
@@ -646,10 +650,26 @@ if (!args.includes("--no-history") && git(["rev-parse", "--git-dir"])) {
       if (c.files.length || c.out) turns.push(c);
     }
   }
+  if (!args.includes("--no-pending") && model.pending !== false) {
+    // Removed files have no current node. Keep their changes on the former owning group.
+    const placeDeleted = (p) => {
+      const parts = p.split("/");
+      if (!isSource(p) || parts.some((name, i) => skipPath(name, parts.slice(0, i + 1).join("/")))) return null;
+      return placeOf(p);
+    };
+    const generated = new Set([out, ...["index.json", "diffs.json", "source.json"].map(f => path.join(path.dirname(out), f))]
+      .map(f => path.relative(repo, f).split(path.sep).join("/")));
+    working = readPending({ git, owner, src, placeDeleted, generated,
+      patches: !args.includes("--no-diffs") && !args.includes("--no-source") && model.source !== false && CAP_ALL > 0,
+      warn: message => warnings.push(message) });
+  }
+  const pending = working?.pending;
   const all = [...commits, ...turns];
   // arrows before/after, for changed code files only, read in one batch through git cat-file
   const want = [];
   for (const c of all) for (const f of c.files) if (langOf(f.p)) { want.push(`${c.head}:${f.p}`, `${c.base}:${f.from || f.p}`); }
+  // Use blob IDs for pending files, including renames and paths containing newlines.
+  if (working) want.push(...working.oldBlobs.values());
   const blobs = new Map();
   if (want.length) {
     const buf = git(["cat-file", "--batch"], want.join("\n") + "\n");
@@ -662,16 +682,18 @@ if (!args.includes("--no-history") && git(["rev-parse", "--git-dir"])) {
     }
   }
   const nodeOfPath = (p) => placeOf(p);
+  if (pending) all.push(pending);
   for (const c of all) for (const f of c.files) {
     if (!langOf(f.p)) continue;
     const imp = (t, p) => (t == null ? new Set() : new Set(scanImports(p, t).local.map(nodeOfPath).filter(Boolean)));
-    const after = imp(blobs.get(`${c.head}:${f.p}`), f.p), before = imp(blobs.get(`${c.base}:${f.from || f.p}`), f.from || f.p);
+    const after = imp(c === pending ? src.get(f.p) : blobs.get(`${c.head}:${f.p}`), f.p);
+    const before = imp(blobs.get(c === pending ? working.oldBlobs.get(f) : `${c.base}:${f.from || f.p}`), f.from || f.p);
     const me = f.n;
     for (const t of after) if (!before.has(t) && t !== me) c.edges.add.push([me, t]);
     for (const t of before) if (!after.has(t) && t !== me) c.edges.del.push([me, t]);
   }
   // diffs, one git show per commit, capped per file and overall; kept out of the page
-  let total = 0; const CAP_FILE = 30000, CAP_ALL = +(argVal("--diff-cap") || 3e6);
+  let total = 0;
   if (!args.includes("--no-diffs")) for (const c of [...turns].reverse().concat([...commits].reverse())) {
     if (total > CAP_ALL || !c.files.length) continue;
     const out_ = git(c.turn ? ["diff", "--no-color", "-U3", "-M", c.base, c.head] : ["show", "--format=", "--no-color", "-U3", "-M", "--diff-merges=first-parent", c.h]); if (!out_) continue;
@@ -684,7 +706,7 @@ if (!args.includes("--no-history") && git(["rev-parse", "--git-dir"])) {
     }
     diffs[c.h] = per;
   }
-  history = { repoPath: repo, diffs: Object.keys(diffs).length ? "diffs.json" : null, commits, turns };
+  history = { repoPath: repo, diffs: Object.keys(diffs).length ? "diffs.json" : null, commits, turns, pending };
 }
 
 // 6c. Source for "Ask Claude": a side file the page loads on the first question, then sends only the code under the
@@ -703,6 +725,23 @@ let masked = 0;
 function redact(t) {
   for (const re of SECRET_RES) t = t.replace(re, () => (masked++, "[secret removed]"));
   return t.replace(SECRET_KV, (m, k, q, v) => (/^(process\.env|import\.meta|\$\{)/.test(v) ? m : (masked++, `${k}${q}[secret removed]${q}`)));
+}
+// A file:// map cannot fetch a sibling JSON file. Keep the bounded, redacted
+// working diff on the page so double-click works without a local HTTP server.
+if (working?.diffs.size) {
+  const patches = Object.create(null);
+  let remaining = CAP_ALL;
+  for (const [file, raw] of working.diffs) {
+    const line = raw.match(/^@@ -\d+(?:,\d+)? \+(\d+)/m);
+    if (line) file.line = +line[1];
+    if (remaining <= 0) continue;
+    const limit = Math.min(remaining, CAP_FILE);
+    const text = redact(raw);
+    const marker = "\n… (cut)";
+    patches[file.p] = text.length > limit ? text.slice(0, Math.max(0, limit - marker.length)) + marker.slice(0, limit) : text;
+    remaining -= patches[file.p].length;
+  }
+  working.pending.patches = patches;
 }
 const DECL = {
   js: /^\s*(export\s+(default\s+)?)?(async\s+)?(function\*?|class|interface|type|enum|const|let)\s+[\w$]+|^\s*export\s+\{|^\s*(public|private|protected|static|async|get|set)?\s*[\w$]+\s*\([^)]*\)\s*[:{]/,
@@ -780,6 +819,7 @@ if (bare.length) console.log(`no summary (add to "notes"): ${bare.length}\n  ` +
 if (warnings.length) console.log("warnings:\n  " + warnings.join("\n  "));
 if (history) { const ch = history.commits; console.log(`history: ${ch.length} commits${ch.length ? ` (${ch[0].d.slice(0, 10)} → ${ch[ch.length - 1].d.slice(0, 10)})` : ""}, ${ch.reduce((a, c) => a + c.files.length, 0)} file changes on the map, ${ch.reduce((a, c) => a + c.edges.add.length + c.edges.del.length, 0)} arrow changes, ${history.turns.length} Claude turns, diffs ${history.diffs ? Math.round(fs.statSync(path.join(path.dirname(out), "diffs.json")).size / 1024) + " KB" : "off"}`); }
 console.log(source ? `source for Ask: ${source.full} files in full, ${source.outl} as outlines, ${source.kb} KB${masked ? `, ${masked} secret-looking values masked` : ""}` : "source for Ask: off");
+if (working) console.log(`pending: ${working.pending.files.length} mapped, ${working.pending.out} off the map`);
 if (args.includes("--summary")) {
   const large = [...byGroup].filter(([, list]) => list.length > 35);
   if (large.length) console.log("large groups to review:\n  " + large.map(([id, list]) => id + "  " + list.length).join("\n  "));

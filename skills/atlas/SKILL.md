@@ -1,7 +1,8 @@
 ---
 name: atlas
-description: Map a codebase as nested boxes you open in place (the app, then frontend/backend/database, then meaningful groups, then files), with arrows and labelled gateways between them, published as a private interactive page. Use when the user types /atlas, lands in an unfamiliar repo and wants to "see" it, asks for an architecture map or diagram of a codebase, or wants the existing atlas refreshed after changes.
-argument-hint: "[repo path] [refresh]"
+description: Build or refresh an interactive codebase map with structure, workflows, optional TypeScript function maps and Git history. Use for /atlas, exploring a repo, architecture diagrams, or seeing pending Git changes in context.
+metadata:
+  argument-hint: "[repo path] [refresh]"
 ---
 
 # Atlas
@@ -9,13 +10,14 @@ argument-hint: "[repo path] [refresh]"
 Help the person find the first file to read, follow a real action and understand what a change might affect.
 The page opens in **Structure** with a searchable tree, entry files and connections for the selection.
 **Workflows** shows the actions you describe. **Full graph** opens the canvas, history and Ask menu.
-Select a box for its arrows or enable **Overview arrows** for the wider map.
+Select a box for its arrows or set **Arrows** to **Overview** for the wider map.
 
 Files in this skill's folder (the base directory shown when this skill loads):
 - `build.mjs`: scans the repo (JS/TS, Java/Kotlin, Python, C/C++, Go, and Apex classes/triggers and Lightning Web
   Components for Salesforce DX), places every file in your groups, derives arrows
   from real imports, detects outside services, and writes `atlas.html` + `index.json` beside the model.
 - `reader.mjs`, `reader.html` and `viewer.html` implement the shared page. Keep project details in the model.
+- `pending.mjs` reads staged, unstaged and untracked changes. Keep the whole skill folder together when updating.
 - `examples/shelf.json`: a complete model of a made-up Next.js app (website, admin, server, database,
   outside services). Read it before writing your first model.
 
@@ -60,21 +62,30 @@ Files in this skill's folder (the base directory shown when this skill loads):
    everything, split it or make it quiet. Review the groups with more than 35 directly owned files.
    Split them by responsibility where that helps a reader. Check each authored starting point and workflow
    after a refresh, including links to files that moved.
-5. **Publish** `<repo>/.atlas/atlas.html` (as index.html, plus `diffs.json` and `source.json` if written) as a private artifact titled "<Name> atlas", if an artifact publishing
-   tool is available (republish to the same artifact on refresh). Otherwise give the person the file path to
-   open in a browser.
+5. **Deliver the map.** Link to `<repo>/.atlas/atlas.html`. Keep local builds private unless sharing is requested.
+   The HTML can contain uncommitted code. Before sharing, verify that the recipient should see those changes.
+   Otherwise build from a clean checkout. For a requested private artifact, publish the page as `index.html`
+   with `diffs.json` and `source.json` from this build if enabled. Reuse the same artifact on refresh.
 6. **Reply in three lines or fewer:** the link, the top level in one sentence, and anything you couldn't place
    or weren't sure of. No walkthrough. The page is the explanation.
+
+**Pending changes** show the net difference from HEAD at build time plus non-ignored untracked files.
+Structure shows counts. Open **Full graph** for highlighted groups and **Files** for individual diffs,
+including deletions. Toggle **Pending changes** independently of commits and turns. Rebuild to refresh.
+Excluded paths count toward the off-map total only. Pending patches are masked, capped and embedded in the
+HTML for local viewing. Use `--no-source` or `"source": false` to omit source and pending patches,
+`--no-diffs` to omit all patches, `--no-pending` or `"pending": false` to omit the pending layer,
+or `--no-history` to disable all Git layers. The map still describes working files and their summaries.
 
 **History:** the build also reads the last 100 commits (first parent) unless `--no-history`; change the range
 with `--commits N` or `--since YYYY-MM-DD`. The page gets a timeline: pick a commit or drag across a range to
 light up what changed, see arrows that appeared or went away, and open just the changed boxes. Diffs go to
 `diffs.json` beside the page (capped by `--diff-cap`, off with `--no-diffs`) and load only when someone opens one.
-Publish `diffs.json` together with the page. **Code for Ask:** the build also writes `source.json` (each file's code, secret-looking values masked) so
+**Code for Ask:** the build also writes `source.json` (each file's code, secret-looking values masked) so
 *Ask Claude* can read the code under the box it's asked about, not just the map. Limits: about 60 KB of code per question
 (full files for the most connected, outlines of the rest); files over 100 KB go as outlines only; the whole file stops at
-3 MB (`--source-kb N`). Anyone who can open the page can read this code: for a map you'll share without the code, build
-with `--no-source` or set `"source": false` in the model. Files the model excludes (tests, styles) count as "off the map".
+3 MB (`--source-kb N`). Anyone who can open the page can read this code. To leave out source and all patches,
+build with `--no-source --no-diffs`.
 
 **Claude turns:** the plugin's hook (`hooks/hooks.json` → `turn-hook.mjs`) records what each Claude turn changes in
 repos that have `.atlas/model.json`: a snapshot of the working tree when the person sends a prompt and when Claude
@@ -85,8 +96,8 @@ happens when `/atlas` runs. In Pi, the package's extension (`extensions/atlas.ts
 is `/skill:atlas`.
 
 **Asking Claude:** right-clicking a box offers Explain / How does it connect / What's risky / Ask a question.
-The page sends Claude the map around that box (names, summaries, file paths, connections, columns), not the
-source. For that to work the published artifact must declare the `sample` capability. Declare it before the
+The page sends Claude the map around that box and available source excerpts. **Explain this change** also
+includes available patches for the selection. The published artifact must declare the `sample` capability before the
 first publish of code that uses it, and keep it on every republish. Without it, the menu offers only
 "Copy for Claude Code" (a prompt to paste here, where the real code can be read).
 
@@ -97,6 +108,7 @@ Hand-placed positions live in the viewer's browser storage. Rebuilding never mov
 ```jsonc
 {
   "name": "Shelf",
+  "pending": true,                     // optional, enabled by default in Git projects
   "typescriptSymbols": true,           // optional: drill into TS/TSX functions and methods with the project's TypeScript compiler
   "framework": "next",                 // optional: Next.js route summaries and client /api calls
   "exclude": ["test/**", "scripts/**"], // globs; node_modules, build, dist, target… are always skipped

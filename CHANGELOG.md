@@ -3,6 +3,15 @@
 Atlas follows the `version` in `.claude-plugin/plugin.json`. Claude Code uses it to decide whether there's an
 update, so raise it with every release (see "Releasing" in the README).
 
+## 0.5.0 - 2026-12-23
+
+- **Pending changes** appear in Structure and Full graph. Inspect staged, unstaged and untracked work,
+  including renames, deletions and import changes, without installing hooks. Rebuild to refresh.
+- **Local diffs** for pending changes are embedded in the HTML. Use `--no-source` or `--no-diffs` to
+  omit these patches, or `--no-pending` to omit the entire snapshot.
+- **Structure and Workflows** provide a searchable reader, linked entry files and step-by-step paths
+  through the code. Optional TypeScript detail shows functions, methods, call sites and JSX relationships.
+
 ## 0.4.0 - 2026-12-11
 
 - **Go** (#13, by icholy). Imports resolve through `go.mod` (one or several), and a file links to the files that

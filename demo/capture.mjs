@@ -30,7 +30,7 @@ async function fresh() {
   await page.goto(URL + "#graph", { waitUntil: "networkidle0" });
   await page.evaluate(() => localStorage.clear());
   await page.reload({ waitUntil: "networkidle0" });
-  await page.click("#overview-edges");
+  await page.select("#showEdges", "overview");
   await sleep(1500);
   return page;
 }
