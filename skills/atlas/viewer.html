@@ -37,6 +37,24 @@ html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:14px/1.4 Inter,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
 #stage{position:fixed;inset:0;cursor:grab;touch-action:none}
 #stage.drag{cursor:grabbing}
+#pendingBar{position:fixed;inset:0 0 auto;z-index:5;display:flex;align-items:center;gap:12px;padding:9px 16px;background:var(--bg);border-bottom:1px solid color-mix(in srgb,var(--line) 22%,transparent);font-size:13px}
+#back-reader{color:inherit;text-underline-offset:3px;white-space:nowrap;flex-shrink:0}
+#pendingControls:not([hidden]){display:contents}
+#pendingBar select{font:inherit;background:var(--card);color:inherit;border:1px solid color-mix(in srgb,var(--line) 30%,transparent);border-radius:7px;padding:6px;cursor:pointer}
+#pendingBar button,#pendingBar label,#pendingBar details{flex-shrink:0}
+#pendingBar button,#pendingBar summary{cursor:pointer;color:inherit;background:var(--card);border:1px solid color-mix(in srgb,var(--line) 30%,transparent);border-radius:7px;padding:7px 10px;font:500 13px Inter,sans-serif;white-space:nowrap}
+#pendingBar button:hover,#pendingBar summary:hover{border-color:var(--line)}
+#pendingBar button[aria-pressed=true]{color:var(--acc);border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--card))}
+#pendingBar button:disabled{cursor:default;color:var(--mute)}
+#pendingBar label,#pendingNav{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#pendingNav{margin-left:auto;max-width:100%;overflow:auto}
+#pendingBar small{color:var(--mute);font-size:12px}
+#pendingList{position:absolute;top:100%;left:16px;max-height:62vh;width:min(760px,calc(100vw - 32px));overflow:auto;padding:8px;border:1px solid var(--mute);background:var(--card);border-radius:8px;box-shadow:0 8px 24px #0002}
+#pendingList button{display:block;width:100%;text-align:left;border-color:transparent;overflow-wrap:anywhere;white-space:normal;font:12px/1.5 ui-monospace,Consolas,monospace}
+#pendingList button:hover{background:color-mix(in srgb,var(--acc) 10%,var(--card))}
+#pendingList small{display:block;padding:7px 10px}
+@media(max-width:1050px){#pendingBar{flex-wrap:wrap;gap:6px 12px;padding:6px 10px}#pendingNav{order:2;margin-left:0;width:100%}#pendingBar button,#pendingBar summary{padding:5px 7px}}
+@media(max-width:560px){#pendingCounts{display:none}}
 #world{position:absolute;left:0;top:0;transform-origin:0 0}
 #world.ease{transition:transform .42s cubic-bezier(.3,.7,.2,1)}
 .n{position:absolute;border:1px solid color-mix(in srgb,var(--line) 55%,transparent);background:var(--card);border-radius:8px;padding:10px 12px;cursor:pointer;transition:left .42s cubic-bezier(.3,.7,.2,1),top .42s cubic-bezier(.3,.7,.2,1),width .42s cubic-bezier(.3,.7,.2,1),height .42s cubic-bezier(.3,.7,.2,1),opacity .25s;user-select:none;overflow:hidden}
@@ -168,17 +186,38 @@ svg#edges.hide{opacity:0}
 #ui button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 #hint{position:fixed;left:16px;bottom:22px;color:var(--mute);font-size:13px;z-index:5;transition:opacity .4s}
 #load{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute)}
-#graph-nav{position:fixed;z-index:5;left:16px;top:12px;display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid color-mix(in srgb,var(--line) 25%,transparent);border-radius:8px;padding:8px 12px}
-#graph-nav a{color:inherit;text-underline-offset:3px}
-#graph-nav label{display:flex;gap:4px;cursor:pointer}
+@media(max-width:700px){
+  #ui{left:10px;right:10px;bottom:10px;overflow:auto;gap:4px}
+  #ui button,#theme{padding:0 7px;font-size:12px;white-space:nowrap}
+  #zin,#zout{font-size:18px!important;min-width:34px}
+  #tl{right:12px;bottom:57px}
+  #cap{bottom:105px} .two #cap{bottom:135px}
+  #diff header{flex-wrap:wrap;gap:5px;padding:8px}
+  #diff header b{flex-basis:100%}
+  #diff header a,#diff header button{font-size:11px;padding:5px}
+  #diff header .x{margin-left:auto}
+}
 @media (prefers-reduced-motion:reduce){.n,#world.ease,svg#edges{transition:none}}
 </style>
 </head>
 <body>
 <div id="canvas" hidden>
-<nav id="graph-nav"><a id="back-reader" href="#">← Back to reader</a><label><input id="overview-edges" type="checkbox">Overview arrows</label></nav>
 <div id="load">Laying out…</div>
 <div id="stage"><div id="world"><svg id="edges"></svg></div></div>
+<div id="pendingBar">
+  <a id="back-reader" href="#">← Back to reader</a>
+  <div id="pendingControls" hidden>
+    <button id="pendingToggle" type="button" aria-pressed="false">Pending changes</button>
+    <details id="pendingFiles"><summary>Files</summary><div id="pendingList"></div></details>
+    <small id="pendingCounts"></small>
+    <nav id="pendingNav" aria-label="Jump to changes"></nav>
+  </div>
+  <label>Arrows <select id="showEdges">
+    <option value="focus">Selection &amp; changes</option>
+    <option value="overview">Overview</option>
+    <option value="none">Hidden</option>
+  </select></label>
+</div>
 <div id="tip"></div>
 <div id="hint">Select a box for arrows. Double-click to open it. Drag to move. Scroll or +/− to zoom. Right-click to ask.</div>
 <div id="menu" role="menu"></div>
@@ -228,8 +267,11 @@ function loadGraph() {
 }
 function startGraph() {
 const elk = new ELK();
-const overview = document.getElementById("overview-edges");
-overview.onchange = renderEdges;
+const edgeMode = document.getElementById("showEdges");
+edgeMode.onchange = () => {
+  svg.style.display = edgeMode.value === "none" ? "none" : "";
+  if (pos) renderEdges();
+};
 const KEY = "atlas:" + D.name;
 let open = new Set([D.root, ...D.open]);
 // Boxes always start closed. What's remembered is where you put things: positions relative to the parent box.
@@ -254,7 +296,7 @@ function size(n) {
   if (n.kind === "file") return [Math.min(400, Math.max(120, fileLabel(n).length * 8.4 + (n.symbolCount ? 84 : 36))), 36];
   if (n.kind === "actor") return [Math.max(120, n.name.length * 10 + 48), 40];
   if (n.kind === "external") return [184, 66];
-  return [214, 76];
+  return [214, pending?.files.length ? 90 : 76];
 }
 function graph() {
   // layout edges: every code edge becomes an edge between two children of their lowest open common box
@@ -413,11 +455,11 @@ function port(box, other) {
 // Bundle: every visible edge becomes one trunk between the two children of its lowest common box, plus thin branches inside open boxes.
 function bundles() {
   const trunks = new Map(), branches = new Map();
-  if (!overview.checked && !sel) return { trunks, branches };
+  if (edgeMode.value !== "overview" && !sel) return { trunks, branches };
   for (const e of visibleEdges()) {
     const A = chains.get(e.a), B = chains.get(e.b);
     // Filter before bundling so an unrelated file sharing a gateway stays hidden.
-    if (!overview.checked && A.includes(sel) === B.includes(sel)) continue;
+    if (edgeMode.value !== "overview" && A.includes(sel) === B.includes(sel)) continue;
     let i = 0; while (A[i] === B[i]) i++;
     const ca = A[i], cb = B[i], fwd = ca < cb, k = fwd ? ca + "|" + cb : cb + "|" + ca;
     const t = trunks.get(k) || trunks.set(k, { box: A[i - 1], a: fwd ? ca : cb, b: fwd ? cb : ca, ab: 0, ba: 0, w: 0, l: new Set(), ends: new Set() }).get(k);
@@ -439,7 +481,7 @@ function renderEdges() {
   const { trunks, branches } = bundles();
   const sw = (w) => Math.min(4, 1.1 + Math.log2(w) * 0.45).toFixed(2);
   const end = (box, other) => (isOpen(box) ? port(box, other) : side(pos.get(box), pos.get(other)));
-  const hotTrunk = (t) => hot && (!overview.checked || t.a === sel || t.b === sel || t.ends.has(sel));
+  const hotTrunk = (t) => hot && (edgeMode.value !== "overview" || t.a === sel || t.b === sel || t.ends.has(sel));
   let paths = "", dots = "", labels = "";
   // quiet: inside a box only its strong connections show, and utility hubs stay silent, until something is selected
   const maxW = new Map();
@@ -501,9 +543,12 @@ function paintSelection() {
 }
 function fitTo(r, pad = 40, maxK = 1.15) {
   const vw = innerWidth, vh = innerHeight;
-  const bottom = H?.turns?.length ? 150 : H?.commits?.length ? 120 : 50;
-  const k = Math.min(maxK, (vw - pad * 2) / r.w, (vh - pad * 2 - bottom) / r.h);
-  return { k, x: (vw - r.w * k) / 2 - r.x * k, y: pad + (vh - pad * 2 - bottom - r.h * k) / 2 - r.y * k };
+  const top = document.getElementById("pendingBar").offsetHeight;
+  const timeline = H?.turns?.length || H?.commits?.length || pending?.files.length;
+  const bottom = timeline ? (H?.turns?.length ? 150 : 120) + (vw <= 700 ? 43 : 0) : 50;
+  const height = Math.max(100, vh - top - bottom - pad * 2);
+  const k = Math.min(maxK, (vw - pad * 2) / r.w, height / r.h);
+  return { k, x: (vw - r.w * k) / 2 - r.x * k, y: top + pad + (height - r.h * k) / 2 - r.y * k };
 }
 async function refresh(anchor, focus) {
   if (busy) return; busy = true;
@@ -513,12 +558,13 @@ async function refresh(anchor, focus) {
   renderNodes();
   if (focus && pos.get(focus)) {
     const r = pos.get(focus), sx = r.x * cam.k + cam.x, sy = r.y * cam.k + cam.y;
-    const fits = r.w * cam.k < innerWidth - 60 && r.h * cam.k < innerHeight - 100;
+    const minY = document.getElementById("pendingBar").offsetHeight + 30;
+    const fits = r.w * cam.k < innerWidth - 60 && r.h * cam.k < innerHeight - minY - 70;
     if (fits) {
       cam.x += before.x * cam.k - r.x * cam.k; cam.y += before.y * cam.k - r.y * cam.k;
       const nx = r.x * cam.k + cam.x, ny = r.y * cam.k + cam.y;
       cam.x += Math.min(0, innerWidth - 30 - (nx + r.w * cam.k)) + Math.max(0, 30 - nx);
-      cam.y += Math.min(0, innerHeight - 70 - (ny + r.h * cam.k)) + Math.max(0, 30 - ny);
+      cam.y += Math.min(0, innerHeight - 70 - (ny + r.h * cam.k)) + Math.max(0, minY - ny);
     } else cam = fitTo(r);
     void sx; void sy;
   } else if (before) {
@@ -622,7 +668,7 @@ function showTip(id) {
   const where = n.kind === "file" || n.kind === "table" ? `<code>${esc(n.path)}</code>` : n.paths ? `<code>${n.paths.map(esc).join("<br>")}</code>` : "";
   const how = n.symbolCount && !cur ? `Double-click for ${n.symbolCount} functions and methods` : canOpen(id) ? (isOpen(id) ? "Double-click to close" : "Double-click to open") : "";
   const cg = chg?.get(id);
-  const cgHTML = cg ? `<div class="m">${[...cg.files.values()].slice(0, 8).map((f) => `${f.st === "A" ? "new " : f.st === "D" ? "deleted " : ""}${esc(f.p.split("/").pop())} +${f.add} −${f.del}`).join("<br>")}${cg.files.size > 8 ? `<br>…and ${cg.files.size - 8} more` : ""}</div>` : "";
+  const cgHTML = cg ? `<div class="m">${[...cg.files.values()].slice(0, 8).map((f) => `${f.st === "A" ? "new " : f.st === "?" ? "untracked " : f.st === "D" ? "deleted " : ""}${esc(f.p.split("/").pop())} +${f.add} −${f.del}`).join("<br>")}${cg.files.size > 8 ? `<br>…and ${cg.files.size - 8} more` : ""}</div>` : "";
   tip.innerHTML = cgHTML ? `<b>${esc(n.name)}</b><div class="m">+${cg.add} −${cg.del} in ${cg.files.size} file${cg.files.size === 1 ? "" : "s"}${n.kind === "file" ? " · Double-click for the diff" : ""}</div>${cgHTML}` : `<b>${esc(n.name)}</b>${n.summary ? `<p>${esc(n.summary)}</p>` : ""}${where || meta || how ? `<div class="m">${[meta, how].filter(Boolean).map(esc).join(" · ")}</div>${where}` : ""}`;
   tip.classList.add("on");
 }
@@ -651,8 +697,12 @@ addEventListener("keydown", (ev) => {
 // Two rows: commits, and Claude turns (recorded by the plugin's hook). A selection lives in one row.
 const H = D.history, ticks = document.getElementById("ticks"), tticks = document.getElementById("tticks");
 const LANES = { c: H?.commits || [], t: H?.turns || [] }, laneEl = { c: ticks, t: tticks };
+// The working tree is a separate selection, never an extra commit in a range.
+const pending = H?.pending;
 const byH = new Map([...LANES.c, ...LANES.t].map((c) => [c.h, c]));
-const picked = () => (cur ? LANES[cur.lane].slice(cur.a, cur.b + 1) : []);
+if (pending) byH.set(pending.h, pending);
+const isPending = () => cur?.lane === "p";
+const picked = () => !cur ? [] : isPending() ? [pending] : LANES[cur.lane].slice(cur.a, cur.b + 1);
 let cur = null, chg = null, chgMax = 1, span = { add: [], del: [] }, diffData = null;
 function computeChanges() {
   if (!cur) { chg = null; span = { add: [], del: [] }; return; }
@@ -666,7 +716,7 @@ function computeChanges() {
         const ff = v.files.get(f.p) || v.files.set(f.p, { p: f.p, add: 0, del: 0, st: f.st, commits: [] }).get(f.p);
         ff.add += f.add; ff.del += f.del; ff.commits.push(c.h); if (f.st === "A" || f.st === "D") ff.st = f.st;
       }
-      if (f.st === "A" && f.n.startsWith("f:")) chg.get(f.n).added = true;
+      if ((f.st === "A" || f.st === "?") && f.n.startsWith("f:")) chg.get(f.n).added = true;
     }
     for (const [s0, t0] of c.edges.add) { const k = s0 + ">" + t0; if (delE.has(k)) delE.delete(k); else addE.set(k, [s0, t0]); }
     for (const [s0, t0] of c.edges.del) { const k = s0 + ">" + t0; if (addE.has(k)) addE.delete(k); else delE.set(k, [s0, t0]); }
@@ -680,6 +730,8 @@ const fmtWhen = (d) => new Date(d).toLocaleString(undefined, { month: "short", d
 function setSpan(a, b, lane = "c") {
   cur = a == null ? null : { lane, a: Math.min(a, b), b: Math.max(a, b) };
   computeChanges();
+  document.getElementById("pendingToggle").setAttribute("aria-pressed", String(isPending()));
+  document.getElementById("diff").classList.remove("on");
   document.body.classList.toggle("hist", !!cur);
   document.body.classList.toggle("hist-t", cur?.lane === "t");
   for (const L of ["c", "t"]) [...laneEl[L].children].forEach((t, i) => t.classList.toggle("on", !!cur && cur.lane === L && i >= cur.a && i <= cur.b));
@@ -689,12 +741,12 @@ function setSpan(a, b, lane = "c") {
     const cs = picked(), isT = cur.lane === "t", add = cs.reduce((x, c) => x + c.files.reduce((y, f) => y + f.add, 0), 0), del = cs.reduce((x, c) => x + c.files.reduce((y, f) => y + f.del, 0), 0);
     const out = cs.reduce((x, c) => x + c.out, 0);
     document.getElementById("capT").textContent = cs.length === 1 ? cs[0].s : `${cs.length} ${isT ? "Claude turns" : "commits"}`;
-    document.getElementById("capM").textContent = (cs.length === 1 ? (isT ? `Claude · ${fmtWhen(cs[0].d)}` : `${cs[0].sh} · ${cs[0].a} · ${fmtDay(cs[0].d)}`) : `${fmtDay(cs[0].d)} → ${fmtDay(cs[cs.length - 1].d)}`) + ` · +${add.toLocaleString()} −${del.toLocaleString()}` + (span.add.length || span.del.length ? ` · ${span.add.length} new, ${span.del.length} gone arrows` : "") + (out ? ` · ${out} files off the map` : "");
+    document.getElementById("capM").textContent = (isPending() ? `${cs[0].files.length} mapped · ${D.generated}` : cs.length === 1 ? (isT ? `Claude · ${fmtWhen(cs[0].d)}` : `${cs[0].sh} · ${cs[0].a} · ${fmtDay(cs[0].d)}`) : `${fmtDay(cs[0].d)} → ${fmtDay(cs[cs.length - 1].d)}`) + ` · +${add.toLocaleString()} −${del.toLocaleString()}` + (span.add.length || span.del.length ? ` · ${span.add.length} new, ${span.del.length} gone arrows` : "") + (out && !isPending() ? ` · ${out} files off the map` : "");
     cap.classList.add("on");
   } else cap.classList.remove("on");
   renderNodes(); paintSelection();
 }
-if (LANES.c.length || LANES.t.length) {
+if (LANES.c.length || LANES.t.length || pending?.files.length) {
   if (LANES.t.length) document.body.classList.add("two");
   if (!LANES.c.length) document.getElementById("laneC").style.display = "none";
   for (const L of ["c", "t"]) {
@@ -716,43 +768,118 @@ if (LANES.c.length || LANES.t.length) {
   document.getElementById("now").onclick = () => setSpan(null);
   addEventListener("keydown", (ev) => {
     if (canvas.hidden || ev.target.closest?.("input,select")) return;
-    const L = cur?.lane || (LANES.c.length ? "c" : "t"), el = laneEl[L], last = LANES[L].length - 1;
-    if (ev.key === "ArrowLeft") { const i = cur ? Math.max(0, cur.a - 1) : last; setSpan(i, i, L); el.children[i]?.scrollIntoView({ inline: "nearest" }); }
-    if (ev.key === "ArrowRight" && cur) { if (cur.b >= last) setSpan(null); else { setSpan(cur.b + 1, cur.b + 1, L); el.children[cur.b]?.scrollIntoView({ inline: "nearest" }); } }
+    const L = cur?.lane === "t" || !LANES.c.length ? "t" : "c", el = laneEl[L], last = LANES[L].length - 1;
     if (ev.key === "o" && cur) openChanges();
+    if (isPending() && ev.key === "ArrowRight") { setSpan(null); return; }
+    if (last < 0) return;
+    if (ev.key === "ArrowLeft") { const i = cur && !isPending() ? Math.max(0, cur.a - 1) : last; setSpan(i, i, L); el.children[i]?.scrollIntoView({ inline: "nearest" }); }
+    if (ev.key === "ArrowRight" && cur) { if (cur.b >= last) setSpan(null); else { setSpan(cur.b + 1, cur.b + 1, L); el.children[cur.b]?.scrollIntoView({ inline: "nearest" }); } }
   });
 } else document.getElementById("tl").style.display = "none";
 // Open just enough boxes to show every change: down to files when there are few, to groups otherwise.
 function openChanges() {
   if (!chg) return;
   const files = [...chg.keys()].filter((id) => N.get(id).kind === "file");
+  if (isPending()) for (const f of pending.files) {
+    if (f.st === "D") for (const id of chains.get(f.n)?.slice(0, -1) || []) open.add(id);
+  }
   const targets = files.length <= 30 ? files : [...new Set(files.map((f) => N.get(f).parent))];
   for (const t of targets) for (const a of chains.get(t).slice(0, -1)) open.add(a);
   refresh(); setTimeout(fitAll, 460);
 }
 document.getElementById("openChg").onclick = openChanges;
-// The diff card: loaded on first use from diffs.json beside the page.
+// Start with the changed branches in context. Keep all other nodes and edges
+// available for exploration, including siblings of a changed file.
+function setupPending() {
+  const { files, out } = pending;
+  const toggle = document.getElementById("pendingToggle");
+  const counts = document.getElementById("pendingCounts");
+  const details = document.getElementById("pendingFiles");
+  const list = document.getElementById("pendingList");
+  const nav = document.getElementById("pendingNav");
+  document.getElementById("pendingControls").hidden = false;
+  toggle.textContent = "Pending changes · " + files.length;
+  toggle.title = "Compared with HEAD at build time. Rebuild the map to refresh.";
+  toggle.disabled = !files.length;
+  toggle.onclick = () => isPending() ? setSpan(null) : setSpan(0, 0, "p");
+  const added = files.filter(f => f.st === "A" || f.st === "?").length;
+  counts.textContent = [added && added + " new", out && out + " off the map"].filter(Boolean).join(" · ");
+  if (!files.length) { details.hidden = true; return; }
+
+  // Removed files can still be inspected here even when only their group remains.
+  const status = { A: "Added", "?": "Untracked", D: "Deleted", R: "Renamed", T: "Type changed" };
+  const totals = new Map();
+  for (const f of [...files].sort((a, b) => a.p.localeCompare(b.p))) {
+    for (const id of chains.get(f.n) || []) {
+      if (N.get(id).kind !== "file") totals.set(id, (totals.get(id) || 0) + 1);
+    }
+    const row = document.createElement("button");
+    row.textContent = (status[f.st] || "Modified") + " · " + (f.from ? f.from + " → " : "") + f.p;
+    row.onclick = () => { details.open = false; if (!isPending()) setSpan(0, 0, "p"); showDiff(f.p); };
+    list.appendChild(row);
+  }
+  if (out) {
+    const note = document.createElement("small");
+    note.textContent = out + " files outside the map. Only mapped files have diffs here.";
+    list.appendChild(note);
+  }
+  document.addEventListener("pointerdown", (e) => { if (!details.contains(e.target)) details.open = false; });
+
+  const branches = id => (kids.get(id) || []).filter(k => totals.has(k)).sort((a, b) => totals.get(b) - totals.get(a));
+  const top = branches(D.root);
+  const base = top.length === 1 && branches(top[0]).length ? top[0] : D.root;
+  open.add(base);
+  const overview = new Set(open);
+  const main = branches(base);
+  const largestLeaf = [...totals.keys()].filter(id => id !== D.root && !branches(id).length)
+    .sort((a, b) => totals.get(b) - totals.get(a))[0];
+  const targets = new Set([main[0], largestLeaf, ...main.slice(1)]);
+  for (const id of [D.root, ...[...targets].filter(Boolean).slice(0, 3)]) {
+    const button = document.createElement("button");
+    button.textContent = id === D.root ? "Overview" : N.get(id).name + " · " + totals.get(id);
+    button.onclick = async () => {
+      if (busy) return;
+      if (!isPending()) setSpan(0, 0, "p");
+      sel = null;
+      open = new Set([...overview, ...chains.get(id)]);
+      if (id !== D.root) {
+        const child = branches(id)[0];
+        if (child && branches(child).length) open.add(child);
+      }
+      await refresh();
+      const bounds = pos.get(id);
+      if (bounds) { cam = fitTo(bounds, 30, 1.2); applyCam(true); }
+    };
+    nav.appendChild(button);
+  }
+}
+// Historical diffs load on demand. A working-tree snapshot carries its own patches.
 async function loadDiffs() {
+  if (isPending()) return pending.patches && { [pending.h]: pending.patches };
   if (diffData || !H?.diffs) return diffData;
   try { diffData = await (await fetch(H.diffs)).json(); } catch { diffData = null; }
   return diffData;
 }
 const diffBox = document.getElementById("diff");
 async function showDiff(path) {
-  const info = cur && [...chg.values()][0] && chg.get("f:" + path)?.files.get(path);
-  const shas = info ? info.commits : [];
+  const info = chg?.get("f:" + path)?.files.get(path);
+  const shas = isPending() ? [pending.h] : info?.commits || [];
   const f0 = shas.map((h) => byH.get(h)).flatMap((c) => c.files.filter((f) => f.p === path))[0];
   document.getElementById("diffT").textContent = path;
   const ed = document.getElementById("diffEd"); ed.href = `vscode://file/${encodeURI(H.repoPath + "/" + path)}:${f0?.line || 1}`;
   diffBox.dataset.path = path; diffBox.classList.add("on");
   const body = document.getElementById("diffB"); body.textContent = "Loading…";
+  const selection = cur;
   const data = await loadDiffs();
+  if (cur !== selection || diffBox.dataset.path !== path) return;
   if (!data) { body.textContent = "The diff isn't available here. Copy the git command, or open the file in your editor."; return; }
   let html = "";
   for (const h of shas) {
     const c = byH.get(h), patch = data[h]?.[path];
-    html += `<div class="cm">${c.ra ? `Claude · ${esc(fmtWhen(c.d))}` : esc(c.sh)} · ${esc(c.s)}</div>`;
-    if (!patch) { html += `<div class="hk">(not stored: too large, or past the diff cap)</div>`; continue; }
+    const label = c === pending ? "Working tree" : c.ra ? "Claude · " + fmtWhen(c.d) : c.sh;
+    html += `<div class="cm">${esc(label)} · ${esc(c.s)}</div>`;
+    if (c === pending && f0?.from) html += `<div class="hk">Renamed from ${esc(f0.from)}</div>`;
+    if (!patch) { html += `<div class="hk">No patch stored for this file.</div>`; continue; }
     for (const line of patch.split("\n")) {
       if (/^(diff --git|index |--- |\+\+\+ |similarity|rename |new file|deleted file)/.test(line)) continue;
       const cls = line.startsWith("@@") ? "hk" : line.startsWith("+") ? "ad" : line.startsWith("-") ? "rm" : "";
@@ -765,20 +892,36 @@ document.getElementById("diffX").onclick = () => diffBox.classList.remove("on");
 document.getElementById("diffCp").onclick = async () => {
   const p = diffBox.dataset.path, info = chg?.get("f:" + p)?.files.get(p), shas = info?.commits || [];
   const first = byH.get(shas[0]), last = byH.get(shas[shas.length - 1]);
-  const cmd = first?.ra ? `git diff ${first.ra} ${last.rb} -- ${p}` : shas.length > 1 ? `git diff ${first.sh}^ ${last.sh} -- ${p}` : `git show ${first ? first.sh : "HEAD"} -- ${p}`;
+  let cmd;
+  if (isPending()) {
+    const f = pending.files.find(f => f.p === p);
+    const quote = value => "'" + value.replaceAll("'", navigator.platform.startsWith("Win") ? "''" : "'\\''") + "'";
+    cmd = f.st === "?" || pending.unborn ? "git diff --no-index -- /dev/null " + quote(p)
+      : "git diff HEAD -- " + [f.from, p].filter(Boolean).map(quote).join(" ");
+  } else cmd = first?.ra ? `git diff ${first.ra} ${last.rb} -- ${p}` : shas.length > 1 ? `git diff ${first.sh}^ ${last.sh} -- ${p}` : `git show ${first ? first.sh : "HEAD"} -- ${p}`;
   try { await navigator.clipboard.writeText(cmd); flash("Copied: " + cmd); } catch { flash(cmd); }
 };
 document.getElementById("diffAsk").onclick = () => { const id = "f:" + diffBox.dataset.path; if (sampler && N.has(id)) { openAsk(id); askChange(id); } else flash("Asking Claude isn't available here."); };
 async function changeContext(id) {
   const v = chg?.get(id); if (!v) return "";
   const cs = picked().filter((c) => c.files.some((f) => v.files.has(f.p)));
-  let t = `CHANGES IN THIS BOX (selected ${cur.lane === "t" ? "Claude turns; each line is what the person asked" : "commits"})\n` + cs.map((c) => `- ${c.ra ? fmtWhen(c.d) : c.sh} ${c.s}`).join("\n") + "\nFiles:\n" + [...v.files.values()].map((f) => `- ${f.p} (${f.st}, +${f.add} −${f.del})`).join("\n");
+  let t = `CHANGES IN THIS BOX (selected ${isPending() ? "working tree" : cur.lane === "t" ? "Claude turns; each line is what the person asked" : "commits"})\n` + cs.map((c) => `- ${c === pending ? "Working tree" : c.ra ? fmtWhen(c.d) : c.sh} ${c.s}`).join("\n") + "\nFiles:\n" + [...v.files.values()].map((f) => `- ${f.p} (${f.st}, +${f.add} −${f.del})`).join("\n");
   const inBox = (x) => chains.get(x[0])?.includes(id) || chains.get(x[1])?.includes(id);
   const na = span.add.filter(inBox).slice(0, 20), nd = span.del.filter(inBox).slice(0, 20);
   if (na.length) t += "\nNew arrows: " + na.map(([a, b]) => `${pathOf(a)} → ${pathOf(b)}`).join("; ");
   if (nd.length) t += "\nArrows gone: " + nd.map(([a, b]) => `${pathOf(a)} → ${pathOf(b)}`).join("; ");
   const data = await loadDiffs();
-  if (data) { let budget = 40000; t += "\nDIFFS"; for (const c of cs) for (const f of v.files.values()) { const p_ = data[c.h]?.[f.p]; if (p_ && budget > 0) { const cut = p_.slice(0, budget); budget -= cut.length; t += `\n[${c.sh}] ${cut}`; } } }
+  if (data) {
+    let budget = 40000;
+    t += "\nDIFFS";
+    for (const c of cs) for (const f of v.files.values()) {
+      const patch = data[c.h]?.[f.p];
+      if (!patch || budget <= 0) continue;
+      const cut = patch.slice(0, budget);
+      budget -= cut.length;
+      t += `\n[${c === pending ? f.p : c.sh}] ${cut}`;
+    }
+  }
   return t;
 }
 // Code for Ask: loaded from source.json on the first question. Each question gets the code under the box asked
@@ -852,7 +995,7 @@ const PRESETS = [
 function openMenu(id, x, y) {
   const btn = (label, act) => `<button type="button" role="menuitem" data-act="${act}">${label}</button>`;
   const changed = chg?.has(id), isFile = N.get(id).kind === "file";
-  menu.innerHTML = `<div class="h">${esc(N.get(id).name)}</div>` + (changed && isFile ? btn("Show the diff", "diff") : "") + (changed && sampler ? btn("Explain this change", "chg") : "") + (changed ? btn("Tour these changes", "tour") : "") + (sampler ? PRESETS.map((p, i) => btn(p[0], "p" + i)).join("") + btn("Ask a question…", "ask") : "") + btn("Copy for Claude Code", "copy");
+  menu.innerHTML = `<div class="h">${esc(N.get(id).name)}</div>` + (changed && isFile ? btn("Show the diff", "diff") : "") + (changed && sampler ? btn("Explain this change", "chg") : "") + (changed && !isPending() ? btn("Tour these changes", "tour") : "") + (sampler ? PRESETS.map((p, i) => btn(p[0], "p" + i)).join("") + btn("Ask a question…", "ask") : "") + btn("Copy for Claude Code", "copy");
   menu.dataset.id = id; menu.classList.add("on");
   menu.style.left = Math.min(x, innerWidth - menu.offsetWidth - 8) + "px"; menu.style.top = Math.min(y, innerHeight - menu.offsetHeight - 8) + "px";
   menu.querySelector("button")?.focus();
@@ -916,12 +1059,15 @@ async function send(q, shown, extra = "") {
 }
 document.getElementById("askF").addEventListener("submit", (ev) => { ev.preventDefault(); const i = document.getElementById("askI"); const q = i.value.trim(); if (q) { i.value = ""; send(q); } });
 document.getElementById("askX").onclick = () => { ctrl?.abort(); ask.classList.remove("on"); };
-addEventListener("keydown", (ev) => { if (!canvas.hidden && ev.key === "Escape") { hideMenu(); if (diffBox.classList.contains("on")) diffBox.classList.remove("on"); else if (cur && !sel) setSpan(null); } });
+addEventListener("keydown", (ev) => { if (!canvas.hidden && ev.key === "Escape") { const files = document.getElementById("pendingFiles"); if (files.open) { files.open = false; return; } hideMenu(); if (diffBox.classList.contains("on")) diffBox.classList.remove("on"); else if (cur && !sel) setSpan(null); } });
 
 (async () => {
+  if (pending?.files.length || pending?.out) setupPending();
   pos = await layout();
   document.getElementById("load").remove();
-  renderNodes(); fitAll(); paintSelection();
+  if (pending?.files.length) setSpan(0, 0, "p");
+  else { renderNodes(); paintSelection(); }
+  fitAll();
 })();
 }
 </script>

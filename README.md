@@ -18,7 +18,8 @@ files it connects to. Existing models get this view automatically.
 to the relevant files and optional TypeScript declarations. The same actions appear beside related groups.
 
 **Open Full graph** or use `#graph` for the canvas, timeline and Ask menu. Select a box to show its connections.
-Turn on **Overview arrows** for the wider dependency map. Double-click a box to open it in place. Arrows
+Set **Arrows** to **Overview** for the wider dependency map or **Hidden** to hide all arrows.
+Double-click a box to open it in place. Arrows
 attach to the deepest open box, and arrows
 leaving an open box merge at a gateway dot on its border, labelled with how they talk (HTTPS, SQL, actions).
 Hover for one line about any box. Drag boxes wherever you like; Atlas remembers where you put them.
@@ -41,7 +42,12 @@ the code that uses each table. Reads Drizzle, JPA `@Entity`, SQL `CREATE TABLE` 
 
 ![Database box with tables and foreign keys](docs/tables.png)
 
-**See what changed.** A timeline of recent commits runs along the bottom. Pick a commit, or drag across several,
+**Review pending changes.** Structure shows change counts beside affected groups and marks changed files.
+Open **Full graph** to see those changes highlighted. Use the group shortcuts to jump to busy areas or
+**Files** to read a diff, including a deletion. Toggle **Pending changes** to clear or restore the highlights.
+Rebuild to refresh the snapshot. This works in Git projects without installing hooks.
+
+**Explore history.** A timeline of recent commits runs along the bottom. Pick a commit, or drag across several,
 and the boxes that changed light up with `+added −removed` counts, brighter for bigger changes. New arrows show
 in green, removed ones dashed. "Open changes" opens just the boxes needed to show the changed files.
 
@@ -61,11 +67,18 @@ then open it in VS Code at the changed line, copy the `git` command, or ask Clau
 
 **Ask Claude.** Right-click any box: *Explain this*, *How does it connect?*, *What's risky here?*, or your own
 question. On changed boxes: *Explain this change*. Claude reads the code under the box you ask about, within limits: about 60 KB per
-question (whole files for the most connected, outlines for the rest), with secret-looking values masked. Anyone you
-share the page with can read that code too. Build with `--no-source` to leave it out. Asking inside the page works when it's published as a
-Claude artifact (`/atlas` does this for you); anywhere else, "Copy for Claude Code" gives you a prompt to paste.
+question (whole files for the most connected, outlines for the rest), with secret-looking values masked.
+**Explain this change** also includes available patches for the selection. Anyone you share the page with
+can read that code too. Build with `--no-source --no-diffs` to leave out both source and patches.
+Asking inside the page works when it's published as a Claude artifact. Anywhere else, "Copy for Claude Code"
+gives you a prompt to paste.
 
 ## Install
+
+**Codex.** Install or update the entire [`skills/atlas`](skills/atlas) directory from this fork
+in `~/.codex/skills/atlas`. Pending changes work with the shared builder and viewer, without project scripts.
+
+**Claude Code.**
 
 ```
 /plugin marketplace add vitalist82/atlas
@@ -121,13 +134,32 @@ Neither is pushed, and your branch, staged files and stash are never touched. To
   which files each group owns (globs), outside services, people, and links code can't show.
 - `skills/atlas/build.mjs` adds the **facts**. It places every file, reads imports, finds tables and
   outside services, reads the last 100 commits, and writes `atlas.html` (the page), `index.json`
-  (file → box), `diffs.json` (loaded only when you open a diff) and `source.json` (the code *Ask Claude* reads).
+  (file → box), `diffs.json` (historical diffs loaded on demand) and `source.json` (the code *Ask Claude* reads).
+- `skills/atlas/pending.mjs` compares the working tree with HEAD and includes non-ignored untracked files.
+  Staged and unstaged edits to a file appear together. Renames keep both names within the map.
+  Deletions appear on the former group. Files outside the map contribute only to the count.
 - `skills/atlas/reader.mjs` resolves entry files and workflow links. The builder embeds `reader.html` in
   `viewer.html`. The two views share the same tree, edges and optional function map.
 
 ```
-node skills/atlas/build.mjs <repo>/.atlas/model.json --summary    # also: --commits N, --since DATE, --no-history, --no-source
+node skills/atlas/build.mjs <repo>/.atlas/model.json --summary    # also: --commits N, --since DATE, --no-pending, --no-history
 ```
+
+### Before sharing a map
+
+The HTML contains pending patches so you can open them directly from disk. Atlas masks likely secrets
+and limits these patches to 30,000 characters per file and 3 million total (`--diff-cap N`).
+Treat the page as source code. Review it before sharing.
+
+| Build option | What it omits |
+| --- | --- |
+| `--no-pending` or `"pending": false` in the model | Pending changes, keeping the commit and turn timelines |
+| `--no-source` or `"source": false` | `source.json` and embedded pending patches |
+| `--no-diffs` | Pending and historical patches, keeping change counts |
+| `--no-history` | Pending changes, commits and recorded turns |
+
+These options still map the working files, including names, summaries derived from opening comments
+and any enabled declaration details. Use a clean checkout if uncommitted changes must stay private.
 
 ### Guide readers through a project
 
