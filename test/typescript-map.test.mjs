@@ -48,6 +48,9 @@ test("current TypeScript declarations, typed calls, JSX and exclusions survive t
   write("src/screen.stories.tsx", 'export const Sample = () => null;');
   write(".atlas/model.json", JSON.stringify({
     name: "Example", typescriptSymbols: true, exclude: ["**/*.test.*","**/*.stories.*"],
+    workflows: [{ id: "read", name: "Read a balance", steps: [
+      { file: "store.ts", name: "Read the ledger", symbol: "Ledger.read" }
+    ] }],
     root: { id: "w", name: "Example", children: [{ id: "app", name: "App", paths: ["src/**"] }] },
   }));
   function git(...args) { execFileSync("git", ["-C", repo, ...args], { stdio: "pipe" }); }
@@ -63,6 +66,8 @@ test("current TypeScript declarations, typed calls, JSX and exclusions survive t
   const html = result("atlas.html");
   const detail = JSON.parse(html.match(/id="fn-data">(.*?)<\/script>/s)[1]);
   const data = JSON.parse(html.match(/const DATA=(.*?)<\/script>/s)[1]);
+  assert.equal(data.workflows[0].steps[0].file, "f:src/store.ts");
+  assert.equal(data.workflows[0].steps[0].symbol, "Ledger.read");
   assert.equal(detail.symbols.find(s => s.name === "Ledger.read").line,5);
   assert.equal(detail.symbols.find(s => s.name === "formatter.show").kind,"method");
   const relations = detail.edges.map(([a,b,label,line]) => [detail.symbols[a].name,detail.symbols[b].name,label,line]);

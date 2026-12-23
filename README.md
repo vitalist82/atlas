@@ -1,24 +1,32 @@
 # Atlas
 
-**See a codebase as boxes you open in place, and see what changed.**
+**Find where a feature starts, follow it through the code, and see what changed.**
 
 Atlas is a Claude Code plugin. Run `/atlas` in a repo. Claude reads the code and groups it by what it *does*,
-then a builder adds the facts (real imports, database tables, outside services, git history). The result is a
-single interactive page: the app as one box, which opens into frontend / backend / database, then meaningful
-groups, then files.
+then a builder adds real imports, database tables, outside services and Git history. One HTML page contains
+a searchable reader, optional workflow diagrams and the interactive graph.
 
 ![Opening the app, then the server, then one group](docs/drill.gif)
 
 ## What you can do
 
-**Drill down.** Double-click a box to open it in place. Arrows attach to the deepest open box, and arrows
+**Start in Structure.** Browse one level at a time at a fixed text size. Search by feature name or file path.
+Select a group to see **Uses** and **Used by** across its boundary. Select a file to see the individual
+files it connects to. Existing models get this view automatically.
+
+**Follow a workflow.** When the model includes workflows, choose an action to see ordered steps with links
+to the relevant files and optional TypeScript declarations. The same actions appear beside related groups.
+
+**Open Full graph** or use `#graph` for the canvas, timeline and Ask menu. Select a box to show its connections.
+Turn on **Overview arrows** for the wider dependency map. Double-click a box to open it in place. Arrows
+attach to the deepest open box, and arrows
 leaving an open box merge at a gateway dot on its border, labelled with how they talk (HTTPS, SQL, actions).
 Hover for one line about any box. Drag boxes wherever you like; Atlas remembers where you put them.
 
 **Explore TypeScript functions and methods.** Set `"typescriptSymbols": true` in
 `.atlas/model.json` or pass `--typescript-symbols` for one build. The builder uses the
-mapped project's installed TypeScript compiler (tested with 5.9 and 6.0). In the current
-code view, double-click a file marked **ƒ**, or focus it and press Enter. Select a declaration
+mapped project's installed TypeScript compiler (tested with 5.9 and 6.0). In Structure, open a file marked
+**ƒ** and choose **Explore functions**. In the graph, double-click the file or press Enter. Select a declaration
 to see its callers, direct calls, JSX components and named event handlers. Follow a card
 into another file, open a line number in VS Code, or copy the browser URL to reopen the view.
 Names and locations are embedded in the HTML, including with `--no-source`.
@@ -114,13 +122,38 @@ Neither is pushed, and your branch, staged files and stash are never touched. To
 - `skills/atlas/build.mjs` adds the **facts**. It places every file, reads imports, finds tables and
   outside services, reads the last 100 commits, and writes `atlas.html` (the page), `index.json`
   (file → box), `diffs.json` (loaded only when you open a diff) and `source.json` (the code *Ask Claude* reads).
-- `skills/atlas/viewer.html` is the page: ELK.js layout, hand-drawn bundled arrows, no framework.
+- `skills/atlas/reader.mjs` resolves entry files and workflow links. The builder embeds `reader.html` in
+  `viewer.html`. The two views share the same tree, edges and optional function map.
 
 ```
 node skills/atlas/build.mjs <repo>/.atlas/model.json --summary    # also: --commits N, --since DATE, --no-history, --no-source
 ```
 
-See `skills/atlas/SKILL.md` for the model schema, and `skills/atlas/examples/shelf.json` for a full example.
+### Guide readers through a project
+
+Give a group an `entry` path to pin **Start here**. A `section` label groups siblings under a heading
+without changing file ownership. For example, a group in the [Shelf model](skills/atlas/examples/shelf.json)
+could use this definition.
+
+```json
+{ "id": "srv-loans", "name": "Loan rules", "section": "Lending", "paths": ["lib/loans/**"], "entry": "request.ts" }
+```
+
+Add a top-level `workflows` array or set `"workflows": "workflows.json"` and put the array beside the model.
+This example works without TypeScript indexing.
+
+```json
+[
+  { "id": "borrow", "name": "Borrow a book", "steps": [
+    { "name": "Identify the member", "file": "app/loans/actions.ts" },
+    { "name": "Record the loan", "file": "lib/loans/request.ts", "text": "Check the limit before saving." }
+  ] }
+]
+```
+
+Atlas checks each path against mapped files. Use an exact repo-relative path or a unique suffix within the
+group for entries, or within the whole project for steps. Each workflow needs a unique ID. See the
+[model guide](skills/atlas/SKILL.md#reading-paths) for alternatives, symbols and automatic suggestions.
 
 ## Try it on the demo
 
@@ -132,8 +165,8 @@ node skills/atlas/build.mjs /tmp/shelf/.atlas/model.json
 npx serve /tmp/shelf/.atlas        # then open the atlas.html it lists
 ```
 
-You can also open `atlas.html` straight from disk; everything works except diffs, which browsers won't load
-from a local file.
+Open `atlas.html` directly from disk to browse Structure and Workflows offline. Full graph downloads ELK.js
+and fonts on first use. Serve the directory locally for diffs and source lookups, which use separate files.
 
 ## Updating
 

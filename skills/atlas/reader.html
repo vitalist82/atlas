@@ -1,0 +1,492 @@
+<style>
+#reader {
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  --accent: light-dark(#036596, #82cef8);
+  --secondary: light-dark(#526275, #b0becd);
+  --rule: light-dark(#d3dde6, #374554);
+  --wash: light-dark(#eaf5fc, #193449);
+  background: light-dark(#f8fafc, #11161c);
+  --card: light-dark(white, #19212a);
+  --ink: light-dark(#172332, #ecf1f7);
+  height: 100%; overflow: auto; color: var(--ink);
+  font: 14px/1.45 system-ui, "Segoe UI", sans-serif;
+}
+:is([data-theme=pastel],[data-theme=neon],[data-theme=blueprint]) #reader {
+  --card: inherit; --ink: inherit; --accent: var(--acc);
+  --rule: color-mix(in srgb,var(--line) 28%,var(--card));
+  --wash: color-mix(in srgb,var(--acc) 10%,var(--card));
+  --secondary: color-mix(in srgb,var(--ink) 70%,var(--card));
+  background: var(--bg);
+}
+#reader .tabs a[hidden] { display: none }
+#reader .column { display: flex; padding: 10px 18px; gap: 12px; justify-content: space-between }
+#reader .line:focus-visible { outline-offset: -3px }
+#reader .panel>.code { display: block; padding: 10px 18px }
+#reader a { color: var(--accent); text-decoration: none; cursor: pointer }
+#reader input, #reader button { font: inherit }
+#reader button.more { display: block; width: 100%; padding: 12px 18px; border: 0; background: none; color: var(--accent); cursor: pointer; text-align: left }
+#reader button.more:hover { text-decoration: underline }
+#reader a:hover { text-decoration: underline; text-underline-offset: 3px }
+#reader :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+#reader main, #reader .bar { width: min(1190px, 94%); margin: auto }
+#reader .mast { background: var(--card); border-bottom: 1px solid var(--rule) }
+#reader .bar, #reader .brand, #reader .tabs, #reader .links, #reader .actions, #reader .crumbs, #reader .line, #reader .title { display: flex; align-items: center; gap: 12px }
+#reader .bar { min-height: 64px; gap: 28px }
+#reader .brand { font-size: 19px; font-weight: 650; color: var(--ink); letter-spacing: -.5px; gap: 9px }
+#reader .brand svg { color: var(--accent) }
+#reader .tabs { align-self: stretch; gap: 20px }
+#reader .tabs a { display: grid; align-items: center; color: var(--secondary); font-weight: 600; border-bottom: 3px solid transparent; padding-top: 3px }
+#reader .tabs [aria-current] { border-color: var(--accent); color: var(--accent) }
+#reader .links { gap: 18px; font-size: 13px; font-weight: 600 }
+#reader .bar a { white-space: nowrap }
+#reader #search { margin-left: auto; width: min(27vw, 320px); min-width: 0; border: 1px solid var(--rule); background: var(--bg); padding: 8px 12px; color: var(--ink); border-radius: 8px }
+#reader #search::placeholder { color: var(--secondary) }
+#reader main { padding: 24px 0 42px; overflow-wrap: anywhere }
+#reader h1, #reader h2, #reader h3, #reader p { margin: 0 }
+#reader h1 { font-size: 26px; letter-spacing: -.65px; line-height: 1.24 }
+#reader h2 { font-size: 16px; font-weight: 650 }
+#reader h3 { font-size: 14px }
+#reader p, #reader small, #reader .count, #reader .crumbs { color: var(--secondary) }
+#reader small, #reader .count, #reader .crumbs { font-size: 13px; font-variant-numeric: tabular-nums }
+#reader .count { flex-shrink: 0 }
+#reader .crumbs { flex-wrap: wrap; gap: 5px 9px; margin-bottom: 14px }
+#reader .title { align-items: baseline; flex-wrap: wrap; gap: 6px 12px }
+#reader .title+p { margin-top: 5px }
+#reader .layout { display: grid; grid-template-columns: minmax(0,1.9fr) minmax(320px,1fr); gap: 24px; align-items: start; margin-top: 20px }
+#reader .stack { display: grid; gap: 16px; min-width: 0 }
+#reader .panel { background: var(--card); border: 1px solid var(--rule); border-radius: 12px; min-width: 0 }
+#reader .panel>h2, #reader .intro, #reader .step { padding: 14px 18px }
+#reader .panel>h2 { font-size: 14px; padding-block: 11px }
+#reader .panel:not(.intro)>*+*, #reader .step+.step { border-top: 1px solid var(--rule) }
+#reader .intro>h2 { padding: 0 }
+#reader .line { padding: 11px 18px; color: var(--ink); min-width: 0 }
+#reader .line:first-child { border-radius: 11px 11px 0 0 }
+#reader .line:last-child { border-radius: 0 0 11px 11px }
+#reader .line:hover { text-decoration: none; background: var(--wash) }
+#reader .line:hover strong { color: var(--accent) }
+#reader .line strong { font-weight: 600 }
+#reader .label { flex: 1; min-width: 0 }
+#reader .label small { display: block; margin-top: 2px }
+#reader .code, #reader code { font: 13px/1.55 var(--mono) }
+#reader .arrow { color: var(--accent); font-size: 18px; line-height: 1; flex-shrink: 0 }
+#reader .tree { position: relative; margin-left: 18px; padding-left: 10px }
+#reader .tree::before, #reader .tree::after { content: ""; position: absolute; left: 0; border-left: 1px solid var(--rule) }
+#reader .tree::before { top: 0; height: 50%; width: 15px; border-bottom: 1px solid var(--rule); border-bottom-left-radius: 6px }
+#reader .tree:not(:last-child)::after { top: 50%; bottom: -1px }
+#reader .tree .line { padding-left: 15px; border-radius: 0 }
+#reader .panel>.tree+.tree { border: 0 }
+#reader .tree+.tree .line { border-top: 1px solid var(--rule) }
+#reader .index { color: var(--accent); font: 12px var(--mono); letter-spacing: .03em }
+#reader .start { background: var(--wash); padding: 16px 18px; border-radius: 12px }
+#reader .start h2 { font-size: 14px; margin-bottom: 8px }
+#reader .start a { font: 600 14px/1.6 var(--mono) }
+#reader .start p { margin-top: 5px; font-size: 13px }
+#reader .actions { flex-wrap: wrap; margin-top: 14px }
+#reader .action { padding: 7px 12px; font-weight: 600; background: var(--accent); color: var(--bg); border-radius: 7px }
+#reader .file-path { display: block; margin: 8px 0; color: var(--secondary) }
+#reader .deps .line { padding-block: 9px }
+#reader .deps h2 { display: flex; align-items: center; justify-content: space-between }
+#reader .deps .arrow { color: var(--acc) }
+#reader details summary { padding: 10px 18px; color: var(--accent); cursor: pointer }
+#reader .step { display: grid; grid-template-columns: 30px 1fr; gap: 14px; position: relative }
+#reader .step .number { display: grid; place-items: center; color: var(--accent); background: var(--wash); border: 1px solid var(--accent); width: 30px; height: 30px; font: 600 13px var(--mono); border-radius: 50% }
+#reader .step:not(:last-child)::before { content:""; position: absolute; border-left: 1px solid var(--accent); left: 33px; top: 44px; bottom: -10px }
+#reader .step:not(:last-child)::after { content:""; position: absolute; left: 30px; bottom: -10px; width: 6px; height: 6px; border: solid var(--accent); border-width: 0 1px 1px 0; transform: rotate(45deg) }
+#reader .step p { margin: 4px 0 7px }
+#reader .step .actions { margin: 0; gap: 4px 18px }
+#reader .step .action { background: var(--wash); color: var(--accent); padding: 4px 8px; font: 13px var(--mono) }
+#reader .step .action:hover { text-decoration: underline }
+#reader .flow-link[aria-current] { color: var(--accent); background: var(--wash); box-shadow: inset 3px 0 var(--accent) }
+#reader #main:focus { outline: none }
+@media (max-width: 900px) {
+  #reader .bar { gap: 12px 20px; flex-wrap: wrap; padding: 12px 0 }
+  #reader .tabs { min-height: 36px }
+  #reader .links { margin-left: auto }
+  #reader #search { order: 4; width: 100% }
+  #reader .layout { grid-template-columns: minmax(0,1fr); gap: 16px }
+  #reader .start { grid-row: 1 }
+  #reader aside.stack:has(.start) { display: contents }
+  #reader .layout:has(.start)>.stack:first-child { grid-row: 2 }
+}
+@media (max-width: 540px) {
+  #reader main { padding-top: 16px }
+  #reader h1 { font-size: 22px }
+  #reader .bar { gap: 10px 14px }
+  #reader .links { width: 100%; gap: 20px }
+  #reader .line { padding: 10px 12px; gap: 8px }
+  #reader .tree { margin-left: 10px }
+  #reader .tree .index { display: none }
+}
+</style>
+<div id="reader">
+<header class="mast">
+  <div class="bar">
+    <a id="brand" class="brand" href="#">
+      <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 5 9 2l8 3 7-3v19l-7 3-8-3-7 3Z M9 2v19 M17 5v19"/>
+      </svg>Atlas
+    </a>
+    <nav class="tabs" aria-label="Views"><a id="structure" href="#">Structure</a><a id="flows" hidden href="#flows">Workflows</a></nav>
+    <input id="search" type="search" aria-label="Search features and files" placeholder="Search features and files" autocomplete="off">
+    <div class="links">
+      <a id="before" href="before.local/atlas.html" target="_blank" rel="noopener" hidden>Previous map ↗</a>
+      <a href="#graph">Full graph</a>
+    </div>
+  </div>
+</header>
+<main id="main" tabindex="-1"></main>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const { nodes, edges, workflows, home, root } = D;
+  const main = $("main");
+  const reader = $("reader");
+  const search = $("search");
+  const dialog = $("fn-map");
+  const childrenOf = node => (kids.get(node.id) || []).map(id => N.get(id));
+  // Escape only the IDs that would otherwise collide with view names.
+  const route = node => "#" + (["graph", "flows"].includes(node.id) ? "node=" : "") + encodeURIComponent(node.id);
+  const byRoute = new Map(nodes.map(node => [route(node), node]));
+  $("before").hidden = !D.previous;
+  $("flows").hidden = !workflows.length;
+  $("brand").href = $("structure").href = route(N.get(home));
+
+  function element(tag, className, ...children) {
+    const el = document.createElement(tag);
+    el.className = className;
+    el.append(...children);
+    return el;
+  }
+
+  function link(href, className, ...children) {
+    const a = element("a", className, ...children);
+    a.href = href;
+    return a;
+  }
+
+  const title = node => (node.kind === "file" ? node.path.split("/").at(-1) : node.name);
+  // Atlas disambiguates repeated filenames such as routes that all end in index.tsx.
+  function rowTitle(node) {
+    if (node.kind !== "file") return node.name;
+    return node.name + (node.path.match(/\.\w+$/)?.[0] || "");
+  }
+
+  function fileLink(node) {
+    const a = link(route(node), "code", rowTitle(node));
+    a.title = node.path;
+    return a;
+  }
+  const count = n => element("span", "count", n.toLocaleString("en") + (n === 1 ? " file" : " files"));
+  const panel = (name, ...rows) => element("section", "panel", element("h2", "", name), ...rows);
+
+  function heading(name, summary, ...extra) {
+    main.append(element("div", "title", element("h1", "", name), ...extra));
+    if (summary) main.append(element("p", "", summary));
+    document.title = [name, D.name, "Atlas"].filter((v, i, a) => v && a.indexOf(v) === i).join(" · ");
+  }
+
+  function layout(content, side) {
+    main.append(element("div", "layout", content, element("aside", "stack", ...side)));
+  }
+
+  function branch(node, index, searching = false) {
+    const name = element("strong", node.path ? "code" : "", rowTitle(node));
+    const label = element("span", "label", name);
+    // Keep generation notices on the file page instead of repeating them on every row.
+    const notice = node.kind === "file" && /^(?:auto-?generated|generated by|code generated)\b/i.test(node.summary);
+    const detail = searching && node.path ? node.path : notice ? "" : node.summary;
+    if (detail) label.append(element("small", "", detail));
+    const row = link(route(node), "line");
+    if (!node.path) row.append(element("span", "index", String(index + 1).padStart(2, "0")));
+    row.append(label);
+    if (node.kind === "table") row.append(element("span", "count", "Table"));
+    else if (node.kind === "file") {
+      row.title = node.path;
+      if (node.symbolCount) row.append(element("span", "count", "ƒ " + node.symbolCount));
+    } else if (node.files) row.append(count(node.files));
+    row.append(element("span", "arrow", "›"));
+    return element("div", "tree", row);
+  }
+
+  // Delay long lists, especially when the first keystroke matches most of a repository.
+  function treePanel(name, items, searching = false) {
+    const box = panel(name);
+    const more = element("button", "more");
+    const batch = 35;
+    let index = 0;
+    function appendBatch() {
+      const rows = items.slice(index, index + batch).map((node, i) => branch(node, index + i, searching));
+      box.append(...rows);
+      if (index) rows[0].querySelector("a").focus();
+      index += rows.length;
+      const left = items.length - index;
+      if (left) {
+        more.textContent = "Show " + Math.min(left, batch) + " more (" + left.toLocaleString("en") + " remaining)";
+        box.append(more);
+      } else more.remove();
+    }
+    more.onclick = appendBatch;
+    appendBatch();
+    return box;
+  }
+
+  function startHere(node) {
+    const file = N.get(node.entry || node.suggestedEntry);
+    const start = element(
+      "section",
+      "start",
+      element("h2", "", node.entry ? "Start here" : "Suggested start"),
+      fileLink(file)
+    );
+    const area = N.get(file.parent);
+    if (file.summary) start.append(element("p", "", file.summary));
+    else if (area !== node) start.append(element("p", "", area.summary));
+    return start;
+  }
+
+  // Cross a group boundary once per import. Roll the other endpoint up to
+  // the nearest sibling branch, but keep exact filenames for a selected file.
+  function connections(node) {
+    const incoming = new Map();
+    const outgoing = new Map();
+    const scope = chains.get(node.id);
+    const direct = node.path || node.kind === "actor" || node.kind === "external";
+    for (const { s, t, l, w } of edges) {
+      const from = chains.get(s);
+      const to = chains.get(t);
+      const inside = from.includes(node.id);
+      if (inside === to.includes(node.id)) continue;
+      const peers = inside ? outgoing : incoming;
+      const other = inside ? to : from;
+      const id = direct ? other.at(-1) : other.find((part, i) => part !== scope[i]) || other.at(-1);
+      if (!id) continue;
+      if (!peers.has(id)) peers.set(id, { node: N.get(id), total: 0, labels: new Set() });
+      const peer = peers.get(id);
+      peer.total += w;
+      for (const label of l) peer.labels.add(label);
+    }
+    return [outgoing, incoming];
+  }
+
+  function dependencyPanel(peers, incoming) {
+    const heading = element("h2", "", incoming ? "Used by" : "Uses", element("span", "count", peers.size));
+    const box = element("section", "panel deps", heading);
+    const more = element("details", "", element("summary", "", "Show " + (peers.size - 6) + " more"));
+    const sorted = [...peers.values()].sort((a, b) => b.total - a.total);
+    sorted.forEach(({ node, labels }, i) => {
+      const label = element("span", "label", rowTitle(node));
+      if (node.path) label.append(element("small", "", N.get(node.parent).name));
+      const row = link(route(node), "line", element("span", "arrow", incoming ? "←" : "→"), label);
+      if (node.path) row.title = node.path;
+      if (labels.size) row.append(element("small", "", [...labels].slice(0, 3).join(" · ")));
+      if (i < 6) box.append(row);
+      else more.append(row);
+    });
+    if (peers.size > 6) box.append(more);
+    return box;
+  }
+
+  function workflowPanel(flows, current, overview = false) {
+    const rows = flows.map(flow => {
+      const label = element("span", "label", flow.name);
+      if (overview && flow.summary) label.append(element("small", "", flow.summary));
+      const row = link(
+        "#flow=" + encodeURIComponent(flow.id),
+        "line flow-link",
+        label,
+        element("small", "", flow.steps.length + (flow.steps.length === 1 ? " step" : " steps"))
+      );
+      if (flow === current) row.setAttribute("aria-current", "page");
+      return row;
+    });
+    return panel(overview ? "Choose an action" : "Workflows", ...rows);
+  }
+
+  function functionLink(file, symbol) {
+    const target = new URLSearchParams({ file: file.path });
+    if (symbol) target.set("symbol", symbol);
+    const text = symbol ? "ƒ " + symbol.split(".").at(-1) : "Explore functions (" + file.symbolCount + ")";
+    return link("#" + target, "action", text);
+  }
+
+  function filePanel(node) {
+    const actions = element("div", "actions");
+    if (node.symbolCount) actions.append(functionLink(node));
+    const repo = D.history?.repoPath || D.repoPath;
+    if (repo) {
+      const full = (repo.replaceAll("\\", "/") + "/" + node.path)
+        .split("/")
+        .map(encodeURIComponent)
+        .join("/")
+        .replace(/^([A-Za-z])%3A\//, "$1:/");
+      actions.append(link("vscode://file/" + full, "", "Open in VS Code ↗"));
+    }
+    return element(
+      "section",
+      "panel intro",
+      element("h2", "", "Source file"),
+      element("code", "file-path", node.path),
+      actions
+    );
+  }
+
+  function showNode(node) {
+    const crumbs = element("nav", "crumbs");
+    crumbs.setAttribute("aria-label", "Parent groups");
+    for (const id of chains.get(node.id).slice(home !== root ? 1 : 0, -1)) {
+      const parent = N.get(id);
+      if (crumbs.childElementCount) crumbs.append(" / ");
+      crumbs.append(link(route(parent), "", parent.name));
+    }
+    if (crumbs.childElementCount) main.append(crumbs);
+    const isHome = node.id === home;
+    const meta = node.kind === "file" ? [element("small", "", node.lines + " lines")] : node.files ? [count(node.files)] : [];
+    heading(title(node), node.summary, ...meta);
+    const children = childrenOf(node);
+    const content = element("div", "stack");
+    const side = [];
+    const soleFile = children.length === 1 && children[0].kind === "file";
+    if (node.entry || (node.suggestedEntry && !soleFile)) side.push(startHere(node));
+    if (node.kind === "file") content.append(filePanel(node));
+    if (node.kind === "table") {
+      const columns = node.columns.map(c =>
+        element(
+          "div",
+          "column",
+          element("code", "", c.n),
+          element("small", "", [c.k?.toUpperCase(), c.t].filter(Boolean).join(" · "))
+        )
+      );
+      content.append(panel("Columns", ...columns));
+      const file = N.get("f:" + node.path);
+      if (file) content.append(panel("Schema", fileLink(file)));
+    }
+    const sections = new Map();
+    for (const child of children) {
+      const name =
+        child.section ||
+        (child.kind === "file" ? "Files" : child.kind === "table" ? "Tables" : isHome ? "Areas" : "Inside this area");
+      if (!sections.has(name)) sections.set(name, []);
+      sections.get(name).push(child);
+    }
+    for (const [name, group] of sections) content.append(treePanel(name, group));
+    const related = isHome
+      ? workflows
+      : workflows.filter(f =>
+          f.steps.some(step => [step.file, step.alternative].some(id => chains.get(id)?.includes(node.id)))
+        );
+    if (related.length) side.push(workflowPanel(related));
+    if (isHome && home !== root) {
+      const context = childrenOf(N.get(root)).filter(n => n !== node);
+      if (context.length) side.push(treePanel("System context", context));
+    }
+    if (!isHome) {
+      const [outgoing, incoming] = connections(node);
+      if (outgoing.size) {
+        const uses = dependencyPanel(outgoing, false);
+        if (children.length) side.push(uses);
+        else content.append(uses);
+      }
+      if (incoming.size) side.push(dependencyPanel(incoming, true));
+      if (!outgoing.size && !incoming.size && !children.length) {
+        content.append(element("p", "", "No direct connections on the map."));
+      }
+    }
+    if (!content.childElementCount) content.append(element("p", "", "No files or groups inside this area."));
+    layout(content, side);
+  }
+
+  function showWorkflow(flow) {
+    heading(flow.name, flow.summary);
+    const diagram = element("div", "panel");
+    flow.steps.forEach((step, index) => {
+      const file = N.get(step.file);
+      const actions = element("div", "actions", fileLink(file));
+      if (step.alternative) actions.append(fileLink(N.get(step.alternative)));
+      if (step.symbol) actions.append(functionLink(file, step.symbol));
+      diagram.append(
+        element(
+          "section",
+          "step",
+          element("span", "number", index + 1),
+          element("div", "", element("h3", "", step.name), element("p", "", step.text || ""), actions)
+        )
+      );
+    });
+    layout(diagram, [workflowPanel(workflows, flow)]);
+  }
+
+  function showResults(query) {
+    const words = query.toLowerCase().split(/\s+/);
+    const results = nodes.filter(
+      n =>
+        n.id !== root && words.every(word => [n.name, n.path, n.summary].some(value => value?.toLowerCase().includes(word)))
+    );
+    const exact = n => [title(n), n.path].some(s => s?.toLowerCase() === query.toLowerCase());
+    results.sort((a, b) => Number(exact(b)) - Number(exact(a)));
+    heading("Search results", results.length ? "" : "Try a feature name or part of a file path.");
+    if (results.length) {
+      const label = results.length + (results.length === 1 ? " match" : " matches");
+      main.append(element("div", "layout", treePanel(label, results, true)));
+    }
+  }
+
+  function render() {
+    const { hash } = location;
+    const params = new URLSearchParams(hash.slice(1));
+    const flow = workflows.find(f => f.id === params.get("flow"));
+    const showFlows = workflows.length && hash === "#flows";
+    $("structure").removeAttribute("aria-current");
+    $("flows").removeAttribute("aria-current");
+    $(flow || showFlows ? "flows" : "structure").setAttribute("aria-current", "page");
+    main.replaceChildren();
+    if (search.value.trim()) showResults(search.value.trim());
+    else if (showFlows) {
+      heading("Workflows", "Follow an action through the files that implement it.");
+      layout(workflowPanel(workflows, null, true), []);
+    } else if (flow) showWorkflow(flow);
+    else showNode(byRoute.get(hash) || N.get(home));
+  }
+
+  function navigate() {
+    if (dialog?.open && location.hash.startsWith("#file=") && main.childElementCount) return;
+    if (dialog?.open && !location.hash.startsWith("#file=")) dialog.close();
+    const graph = location.hash === "#graph";
+    canvas.hidden = !graph;
+    reader.hidden = graph;
+    if (graph) {
+      document.title = D.name + " · Full graph · Atlas";
+      loadGraph();
+      return;
+    }
+    $("back-reader").href = location.hash.startsWith("#file=") ? route(N.get(home)) : location.hash || route(N.get(home));
+    search.value = "";
+    render();
+    reader.scrollTop = 0;
+  }
+
+  search.addEventListener("input", () => {
+    render();
+    reader.scrollTop = 0;
+  });
+  window.addEventListener("hashchange", () => {
+    navigate();
+    if (!dialog?.open) (reader.hidden ? $("back-reader") : main).focus({ preventScroll: true });
+  });
+  reader.addEventListener("click", event => {
+    const anchor = event.target.closest("a");
+    if (!anchor || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (anchor.hash.startsWith("#file=")) {
+      // Replace the fragment while the function dialog is open, keeping a single Back step.
+      event.preventDefault();
+      const params = new URLSearchParams(anchor.hash.slice(1));
+      window.atlasFunctions.openFile(params.get("file"), params.get("symbol"));
+    } else if (search.value && anchor.hash === location.hash) {
+      search.value = "";
+      render();
+    }
+  });
+  navigate();
+})();
+</script>

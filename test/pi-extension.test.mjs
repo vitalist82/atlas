@@ -7,11 +7,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 process.env.ATLAS_NODE = process.execPath;
-const { default: atlas } = await import(path.join(root, "extensions", "atlas.ts"));
+const { default: atlas } = await import("../extensions/atlas.ts");
 
 const git = (cwd, ...a) => spawnSync("git", ["-C", cwd, ...a], { encoding: "utf8" }).stdout.trim();
 

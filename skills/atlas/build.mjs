@@ -10,6 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { buildTypeScriptMap } from "./typescript-map.mjs";
+import { prepareReader } from "./reader.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -743,16 +744,26 @@ if (functionMap) {
 const data = {
   name: model.name, theme: model.theme, generated: new Date().toISOString().slice(0, 10),
   root: model.root.id, open: model.open || [], history, source: source ? "source.json" : null,
+  ...prepareReader(model, modelDir, nodes, functionMap),
+  repoPath: !history && functionMap ? repo : undefined,
+  previous: fs.existsSync(path.join(path.dirname(out), "before.local", "atlas.html")),
   nodes: [...nodes.values()],
   edges: [...fileEdges.values()].map((e) => ({ s: e.s, t: e.t, w: e.w, l: [...e.labels] })),
 };
 const pageJSON = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
 const functionView = functionMap ? fs.readFileSync(path.join(here, "typescript-view.html"), "utf8")
   .replace("/*__FUNCTION_DATA__*/", () => pageJSON({ ...functionMap, repo })) : "";
-const tpl = fs.readFileSync(path.join(here, "viewer.html"), "utf8")
-  .replace("<!--__FUNCTION_VIEW__-->", () => functionView);
+// Substitute once so placeholder-like text in a name, note or workflow stays literal.
+const parts = {
+  "/*__TITLE__*/": String(model.name).replaceAll("<", "&lt;") + " atlas",
+  "/*__DATA__*/null": pageJSON(data),
+  "<!--__FUNCTION_VIEW__-->": functionView,
+  "<!--__READER__-->": fs.readFileSync(path.join(here, "reader.html"), "utf8"),
+};
+const page = fs.readFileSync(path.join(here, "viewer.html"), "utf8")
+  .replace(/\/\*__TITLE__\*\/|\/\*__DATA__\*\/null|<!--__(?:FUNCTION_VIEW|READER)__-->/g, key => parts[key]);
 fs.mkdirSync(path.dirname(out), { recursive: true });
-fs.writeFileSync(out, tpl.replace("/*__TITLE__*/", () => `${model.name} atlas`).replace("/*__DATA__*/null", () => pageJSON(data)));
+fs.writeFileSync(out, page);
 if (history?.diffs) fs.writeFileSync(path.join(path.dirname(out), "diffs.json"), JSON.stringify(diffs, (k, v) => (typeof v === "string" ? redact(v) : v)));
 if (source) fs.writeFileSync(path.join(path.dirname(out), "source.json"), JSON.stringify(source.files));
 else fs.rmSync(path.join(path.dirname(out), "source.json"), { force: true });
@@ -770,6 +781,8 @@ if (warnings.length) console.log("warnings:\n  " + warnings.join("\n  "));
 if (history) { const ch = history.commits; console.log(`history: ${ch.length} commits${ch.length ? ` (${ch[0].d.slice(0, 10)} → ${ch[ch.length - 1].d.slice(0, 10)})` : ""}, ${ch.reduce((a, c) => a + c.files.length, 0)} file changes on the map, ${ch.reduce((a, c) => a + c.edges.add.length + c.edges.del.length, 0)} arrow changes, ${history.turns.length} Claude turns, diffs ${history.diffs ? Math.round(fs.statSync(path.join(path.dirname(out), "diffs.json")).size / 1024) + " KB" : "off"}`); }
 console.log(source ? `source for Ask: ${source.full} files in full, ${source.outl} as outlines, ${source.kb} KB${masked ? `, ${masked} secret-looking values masked` : ""}` : "source for Ask: off");
 if (args.includes("--summary")) {
+  const large = [...byGroup].filter(([, list]) => list.length > 35);
+  if (large.length) console.log("large groups to review:\n  " + large.map(([id, list]) => id + "  " + list.length).join("\n  "));
   // connections between groups (files rolled up), strongest first: the check that the grouping tells a true story
   const g = (id) => { let n = nodes.get(id); while (n.kind === "file") n = nodes.get(n.parent); return n.id; };
   const agg = new Map();

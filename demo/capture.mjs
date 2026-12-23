@@ -27,9 +27,10 @@ async function fresh() {
   const page = await browser.newPage();
   await page.setViewport({ width: W, height: Hh, deviceScaleFactor: 2 });
   await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "dark" }]);
-  await page.goto(URL, { waitUntil: "networkidle0" });
+  await page.goto(URL + "#graph", { waitUntil: "networkidle0" });
   await page.evaluate(() => localStorage.clear());
   await page.reload({ waitUntil: "networkidle0" });
+  await page.click("#overview-edges");
   await sleep(1500);
   return page;
 }

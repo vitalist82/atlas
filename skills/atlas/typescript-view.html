@@ -59,7 +59,7 @@
   const byId = id => document.getElementById(id);
   const dialog = byId("fn-map"), filter = byId("fn-filter");
   const files = new Map(), incoming = new Map(), outgoing = new Map(), indirect = new Map();
-  let data, current, frame, lastFile;
+  let data, current, frame, lastFile, returnHash = "";
   function append(map, key, value) {
     if (!map.has(key)) map.set(key, []);
     map.get(key).push(value);
@@ -99,10 +99,12 @@
     window.history.replaceState(null, "", "#" + query);
     show(id);
   }
-  function showFile(file) {
+  function showFile(file, symbol) {
     load();
-    const first = files.get(file)?.[0];
-    if (first !== undefined) choose(first);
+    const ids = files.get(file);
+    if (!ids) return;
+    returnHash = location.hash;
+    choose(ids.find(i => data.symbols[i].name === symbol) ?? ids[0]);
   }
   function symbolButton(id, label) {
     const button = identifier(element("button"),label);
@@ -209,7 +211,8 @@
   }
   byId("fn-close").onclick = () => dialog.close();
   dialog.addEventListener("close", () => {
-    if (new URLSearchParams(location.hash.slice(1)).has("file")) window.history.replaceState(null,"",location.pathname + location.search);
+    if (new URLSearchParams(location.hash.slice(1)).has("file")) window.history.replaceState(null,"",location.pathname + location.search + returnHash);
+    returnHash = "";
   });
   // Atlas has document-wide shortcuts for zoom and history. Keep keyboard navigation inside the detail view.
   dialog.addEventListener("keydown",ev => ev.stopPropagation());
