@@ -126,10 +126,10 @@ test("browser launch is private, origin restricted, single use and available on 
       assert.equal((await submit("null", "wrong")).status, 403);
       const response = await submit("null");
       assert.equal(response.status, 200);
+      assert.equal(fs.existsSync(file), false);
       assert.equal(response.headers.get("cache-control"), "no-store");
       assert.ok(!(await response.text()).includes(code));
       assert.equal((await submit("null")).status, 403);
-      assert.equal(fs.existsSync(file), false);
     }
     const manual = await client.request("open");
     assert.ok(manual.code && !manual.file);

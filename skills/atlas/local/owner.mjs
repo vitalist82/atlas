@@ -177,12 +177,28 @@ export async function serve(ws, lock, options = {}) {
     sessions = new Map();
   let idle,
     stopping = false;
-  function discard(code) {
+  async function discard(code) {
     const invite = codes.get(code);
     if (!invite) return;
     codes.delete(code);
     clearTimeout(invite.timer);
-    if (invite.file) fs.rm(invite.file, { force: true, maxRetries: 3 }, () => {});
+    // Revoke the code before yielding and finish cleanup before replying.
+    // A browser on Windows may still have the launch file open briefly.
+    if (invite.file) {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          await fs.promises.unlink(invite.file);
+          return;
+        } catch (error) {
+          if (error.code === "ENOENT") return;
+          if (attempt === 3 || !["EBUSY", "EACCES", "EPERM"].includes(error.code)) {
+            console.error("Could not remove the expired Atlas launch file.");
+            return;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)));
+        }
+      }
+    }
   }
   function invite(browser) {
     const code = token();
@@ -198,10 +214,11 @@ export async function serve(ws, lock, options = {}) {
     codes.set(code, { expires, file, timer: setTimeout(() => discard(code), 120000).unref() });
     return { workspace: ws.key, base, ...(file ? { file } : { code }) };
   }
-  function redeem(code, browser) {
+  async function redeem(code, browser) {
     const invite = codes.get(code);
     if (!invite || invite.expires <= Date.now() || Boolean(invite.file) !== browser) return;
-    discard(code);
+    await discard(code);
+    if (stopping) return;
     const session = token();
     sessions.set(session, Date.now() + 12 * 3600000);
     touch();
@@ -272,7 +289,7 @@ export async function serve(ws, lock, options = {}) {
         if (body.length > (owner ? 140000 : 16384)) return reject();
       }
       if (pairing) {
-        const session = redeem(new URLSearchParams(body).get("code"), true);
+        const session = await redeem(new URLSearchParams(body).get("code"), true);
         if (!session) return reject();
         const nonce = token();
         return send(
@@ -284,7 +301,7 @@ export async function serve(ws, lock, options = {}) {
       }
       const { method, args = {} } = JSON.parse(body);
       if (method === "login") {
-        const session = redeem(args.code, false);
+        const session = await redeem(args.code, false);
         return session ? send({ session }) : reject();
       }
       if (!owner && !(sessions.get(req.headers["x-atlas"]) > Date.now())) return reject();
