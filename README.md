@@ -2,35 +2,64 @@
 
 **Find where a feature starts, follow it through the code, and see what changed.**
 
-## Open a project
+Atlas opens a local map of your project in the browser. Claude Code or Codex can add descriptions
+and walkthroughs with links to the source. No extra API key is required.
 
-Use [the Atlas skill](skills/atlas/SKILL.md) in Claude Code or Codex, or run the local reader directly.
-You can start in a project that has never used Atlas. No extra API key is required.
-The reader maps the code locally. Your current assistant can add descriptions and cited walkthroughs.
+## Install
+
+You need Git, Node.js 20 or newer, and Claude Code or Codex. Clone the ready-to-use
+`release` branch **outside your application**. No build or npm install is needed.
+
+```sh
+git clone --branch release --single-branch https://github.com/vitalist82/atlas.git atlas-release
+```
+
+Stay in the parent directory and run **one** of the following command pairs.
+
+**Claude Code**
+
+```sh
+claude plugin marketplace add ./atlas-release
+claude plugin install atlas@atlas
+```
+
+**Codex**
+
+```sh
+codex plugin marketplace add ./atlas-release
+codex plugin add atlas@atlas
+```
+
+Keep the clone in place. Start a new session **in your application** and run
+`/atlas:atlas` in Claude Code or `$atlas` in Codex. Atlas opens and pairs your default browser.
+
+## Common commands
+
+The default scan works without an existing Atlas model. For a trusted project, add
+`--trusted-project` to read [installed TypeScript declarations](docs/local.md#installed-typescript-declarations).
 
 | Goal | Claude Code plugin | Codex |
 | --- | --- | --- |
 | Explore the application | `/atlas:atlas` | `$atlas` |
 | Resolve installed TypeScript declarations | `/atlas:atlas --trusted-project` | `$atlas --trusted-project` |
 | Refresh descriptions and walkthroughs | `/atlas:atlas refresh` | `$atlas refresh` |
-| Trace a user action | `/atlas:atlas trace Place order` | `$atlas trace Place order` |
+| Trace a user action | `/atlas:atlas trace "Place order"` | `$atlas trace "Place order"` |
 | Review changes | `/atlas:atlas review` | `$atlas review` |
 | Share a guide for team review | `/atlas:atlas share` | `$atlas share` |
 | Build the original HTML and model | `/atlas:atlas export` | `$atlas export` |
 | Stop the reader | `/atlas:atlas stop` | `$atlas stop` |
 
-[Install Atlas](#install) or try it directly from this checkout with Node 26.
+Trusted and isolated scans use separate workspaces. Repeat `--trusted-project` on each live
+command for a trusted workspace, including `/atlas:atlas --trusted-project stop` or
+`$atlas --trusted-project stop`. The original HTML export has its own [build options](#before-sharing-a-map).
 
-```sh
-npm ci --ignore-scripts
-node skills/atlas/auto.mjs open --root ../your-project
-```
+[Update Atlas](docs/distribution.md#updates) · [Other installation options](#other-installation-options) · [Standalone CLI](docs/distribution.md#standalone-cli)
 
-Atlas opens and pairs your default browser. Use `--no-browser` for manual pairing. The overview
-shows features, entry points and dependencies. **Structure** opens the searchable tree.
+## Open a project
+
+The overview shows features, entry points and dependencies. **Structure** opens the searchable tree.
 **Diagram** switches between the guided map, current code and **Original Atlas** when an export exists.
-**Review** compares revisions, pending changes and task baselines. Repeat `--trusted-project` on
-each command for a trusted workspace. See [coverage and limitations](docs/local.md#installed-typescript-declarations).
+**Review** compares revisions, pending changes and task baselines.
 
 The guide stays private by default. An explicit `share` writes `.atlas/guide.json` and
 `.atlas/walkthroughs.json` for review. A teammate opening the same source can follow the guide
@@ -90,10 +119,11 @@ in green, removed ones dashed. "Open changes" opens just the boxes needed to sho
 
 ![A range of five commits, one level open](docs/range.png)
 
-**See what Claude did.** With the plugin installed, every Claude turn that changes code becomes a mark on a
-second, purple row above the commits, labelled with what you asked. Pick one (or drag across several) to see what
-Claude touched, including work that isn't committed yet, edits made from the shell, and new arrows. The page
-rebuilds itself after each turn. Your prompts stay inside `.git/atlas/`, so they're never committed or pushed.
+**Review recorded turns.** In Git projects with `.atlas/model.json`, the Claude Code plugin
+records changes between the start and end of a turn and rebuilds the local page. Select a mark
+on the purple timeline to see changes during that turn, including edits made from the shell.
+If Git ignores the entire `.atlas/` directory, the recorder can miss turns on Windows.
+**The exported HTML can include prompt text.** [Check what the page contains before sharing it](#before-sharing-a-map).
 
 **Read the diff when you want it.** Diffs stay hidden until you ask. Double-click a changed file to see its diff,
 then open it in VS Code at the changed line, copy the `git` command, or ask Claude about it.
@@ -108,38 +138,23 @@ can read that code too. Build with `--no-source --no-diffs` to leave out both so
 Asking inside the page works when it's published as a Claude artifact. Anywhere else, "Copy for Claude Code"
 gives you a prompt to paste.
 
-## Install
+## Other installation options
 
-Use Node.js 20 or newer. The bundles include TypeScript and the offline graph layout engine.
-Choose one distribution per profile. No install is needed in the project you want to explore.
-
-**Install from Git** with a single checkout of the bundled `release` branch.
-
-```sh
-git clone --branch release --single-branch https://github.com/vitalist82/atlas.git atlas-release
-```
-
-Stay in the parent directory and choose one command pair for your assistant.
-
-```sh
-# Claude Code
-claude plugin marketplace add ./atlas-release
-claude plugin install atlas@atlas
-
-# Codex
-codex plugin marketplace add ./atlas-release
-codex plugin add atlas@atlas
-```
-
-Keep the clone in place. Start a new session in the project you want to explore and run
-`/atlas:atlas` in Claude Code or `$atlas` in Codex. See [updates](docs/distribution.md#updates).
+Choose one distribution per profile. The bundles include TypeScript and the offline graph layout engine.
 
 ### Build from source
 
-From a source checkout on `main`, choose a fresh output directory.
+From a source checkout on `main` with Node 26, install the locked dependencies and run the reader
+directly. Add `--no-browser` for manual pairing.
 
 ```sh
 npm ci --ignore-scripts
+node skills/atlas/auto.mjs open --root ../your-project
+```
+
+To build the plugins and [standalone skill](skills/atlas/SKILL.md), choose a fresh output directory.
+
+```sh
 npm run build -- out/team
 ```
 
@@ -181,9 +196,15 @@ publishing, so you get the path to `.atlas/atlas.html`; "Ask Claude" in the page
 can paste into Pi. The extension runs the hook with Pi's own Node; set `ATLAS_NODE` to use another one. Don't also
 link `skills/atlas` into `~/.agents/skills`, or the skill loads twice.
 
-**What gets stored.** Snapshots are git trees under `refs/atlas/turns/`, and the log is `.git/atlas/turns.jsonl`.
-Neither is pushed, and your branch, staged files and stash are never touched. To clear them:
-`rm -r .git/atlas && git for-each-ref --format='%(refname)' refs/atlas | xargs -n1 git update-ref -d`.
+**What gets stored.** The recorder saves Git trees under `refs/atlas/turns/` and logs up to
+500 characters of each recorded prompt in `.git/atlas/turns.jsonl`. An export with history
+copies the recorded text into the HTML. Clearing local records leaves existing exports unchanged.
+
+To clear the local turn records and snapshots, run this from the repository root in Bash.
+
+```sh
+rm -r .git/atlas && git for-each-ref --format='%(refname)' refs/atlas/turns/ | xargs -n1 git update-ref -d
+```
 
 ## How it works
 
@@ -204,19 +225,26 @@ node skills/atlas/build.mjs <repo>/.atlas/model.json --summary    # also: --comm
 
 ### Before sharing a map
 
-The HTML contains pending patches so you can open them directly from disk. Atlas masks likely secrets
-and limits these patches to 30,000 characters per file and 3 million total (`--diff-cap N`).
-Treat the page as source code. Review it before sharing.
+**Review the HTML itself.** With Git history enabled, the page includes the absolute repository
+path and can contain commit messages, recorded prompts and uncommitted patches. Hiding the
+timeline or omitting `source.json` and `diffs.json` leaves the history in the HTML.
+
+To omit history, recorded prompts, source and patches, ask for an export with
+`--no-history --no-source --no-diffs`. **TypeScript function maps also embed the absolute
+repository path**, even with `--no-history`. To omit that path, set `"typescriptSymbols": false`
+in the model and omit `--typescript-symbols`.
 
 | Build option | What it omits |
 | --- | --- |
 | `--no-pending` or `"pending": false` in the model | Pending changes, keeping the commit and turn timelines |
 | `--no-source` or `"source": false` | `source.json` and embedded pending patches |
 | `--no-diffs` | Pending and historical patches, keeping change counts |
-| `--no-history` | Pending changes, commits and recorded turns |
+| `--no-history` | Pending changes, commits and recorded turns, including prompt text |
 
-These options still map the working files, including names, summaries derived from opening comments
-and any enabled declaration details. Use a clean checkout if uncommitted changes must stay private.
+These options still map working files, names, summaries derived from comments and any enabled
+declaration details. Use a clean checkout if uncommitted changes must stay private. Recheck
+the HTML just before sharing because an automatic rebuild can restore history. Share only the
+files you reviewed from this build. An older `diffs.json` can remain in the output folder.
 
 ### Guide readers through a project
 
