@@ -117,18 +117,17 @@ Choose one distribution per profile. No install is needed in the project you wan
 
 ```sh
 git clone --branch release --single-branch https://github.com/vitalist82/atlas.git atlas-release
-cd atlas-release
 ```
 
-Choose one command pair for your assistant.
+Stay in the parent directory and choose one command pair for your assistant.
 
 ```sh
 # Claude Code
-claude plugin marketplace add .
+claude plugin marketplace add ./atlas-release
 claude plugin install atlas@atlas
 
 # Codex
-codex plugin marketplace add .
+codex plugin marketplace add ./atlas-release
 codex plugin add atlas@atlas
 ```
 

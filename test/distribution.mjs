@@ -125,7 +125,7 @@ function installPlugins() {
   run(claude, ["plugin", "validate", path.join(market, ".claude-plugin/marketplace.json")]);
   run(claude, ["plugin", "validate", "--profile", "directory", path.join(market, "plugins/atlas-claude")]);
   // Use only a scratch copy to simulate a team replacing a local release.
-  const source = path.join(box, "local marketplace");
+  const source = path.join(box, "atlas-release");
   fs.cpSync(market, source, { recursive: true });
   const versions = [
     ".claude-plugin/marketplace.json",
@@ -138,13 +138,13 @@ function installPlugins() {
     (manifest.plugins?.[0] ?? manifest).version = "0.0.1";
     fs.writeFileSync(file, JSON.stringify(manifest));
   }
-  run(claude, ["plugin", "marketplace", "add", source]);
+  run(claude, ["plugin", "marketplace", "add", "./atlas-release"]);
   run(claude, ["plugin", "install", "atlas@atlas"]);
   assert.equal(
     JSON.parse(run(claude, ["plugin", "list", "--json"])).find((p) => p.id === "atlas@atlas").version,
     "0.0.1"
   );
-  codex(["plugin", "marketplace", "add", source]);
+  codex(["plugin", "marketplace", "add", "./atlas-release"]);
   assert.equal(JSON.parse(codex(["plugin", "add", "atlas@atlas", "--json"])).version, "0.0.1");
   for (const name of versions) fs.copyFileSync(path.join(market, name), path.join(source, name));
   run(claude, ["plugin", "marketplace", "update", "atlas"]);
