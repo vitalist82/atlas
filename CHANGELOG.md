@@ -2,11 +2,15 @@
 
 The root package and both plugin manifests share a version. See [the release checklist](docs/distribution.md).
 
+## Unreleased
+
+- Limit release verification to Windows and Linux.
+
 ## 1.0.0 - 2026-12-28
 
 - Built one shared Atlas skill and engine for Claude Code and Codex. The plugins include read-only MCP tools. The standalone CLI and personal skill include their runtime dependencies.
 - Added explicit team guide sharing, citation checks across checkouts and stale-guide detection. Existing models and private histories remain separate.
-- Added a release build, checksummed archives, offline installation tests and a Windows, Linux and macOS verification workflow.
+- Added a release build, checksummed archives, offline installation tests and a cross-platform verification workflow.
 - Added `--trusted-project` to the live reader, CLI and shared skill. Atlas resolves installed TypeScript declarations, reports import coverage and refreshes the index when the declarations change. Isolated analysis remains the default.
 - Preserved callback parsing around masked form fields while keeping sensitive values redacted in evidence.
 - Unified the original Atlas and live Codex workflows in `$atlas`. The skill opens a cited overview, connects Structure and workflows to live source and action traces, and retains the original HTML builder, history and optional function maps.

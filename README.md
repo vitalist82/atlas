@@ -264,7 +264,7 @@ and [verification results](docs/local-verification.md). In Pi use `pi update --e
 `/reload` for a local path install.
 
 The [release workflow](.github/workflows/atlas.yml) verifies both plugins, the personal skill
-and the CLI on Windows, Linux and macOS. A matching version tag triggers publication after the checks pass.
+and the CLI on Windows and Linux. A matching version tag triggers publication after the checks pass.
 
 ## License
 
