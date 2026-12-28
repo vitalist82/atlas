@@ -60,7 +60,7 @@ function main() {
   }
   if (changed || h !== st.head) {
     const build = path.join(path.dirname(fileURLToPath(import.meta.url)), "build.mjs");
-    spawn(process.execPath, [build, model], { cwd: top, detached: true, stdio: "ignore" }).unref();
+      spawn(process.execPath, [build, model, "--bundled-compiler"], { cwd: top, detached: true, stdio: "ignore" }).unref();
   }
   // a turn that continues (another Stop for the same prompt) counts from here
   fs.writeFileSync(stateF, JSON.stringify({ ...st, a: b, head: h }));

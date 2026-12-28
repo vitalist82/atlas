@@ -772,7 +772,7 @@ if (!args.includes("--no-source") && model.source !== false) {
 
 // 7. The page, and an index of file -> group for tools that map changes onto the map.
 const functionMap = (model.typescriptSymbols || args.includes("--typescript-symbols"))
-  ? buildTypeScriptMap(repo, owner.keys()) : null;
+  ? buildTypeScriptMap(repo, owner.keys(), { bundled: args.includes("--bundled-compiler") }) : null;
 if (functionMap) {
   for (const symbol of functionMap.symbols) {
     const node = nodes.get(fid(symbol.file));

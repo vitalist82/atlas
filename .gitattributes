@@ -1,0 +1,4 @@
+*.sh text eol=lf
+skills/atlas/local/*.mjs text eol=lf
+skills/atlas/auto.mjs text eol=lf
+distribution/*.mjs text eol=lf

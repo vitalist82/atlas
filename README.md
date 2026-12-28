@@ -2,9 +2,44 @@
 
 **Find where a feature starts, follow it through the code, and see what changed.**
 
-Atlas is a Claude Code plugin. Run `/atlas` in a repo. Claude reads the code and groups it by what it *does*,
-then a builder adds real imports, database tables, outside services and Git history. One HTML page contains
-a searchable reader, optional workflow diagrams and the interactive graph.
+## Open a project
+
+Use [the Atlas skill](skills/atlas/SKILL.md) in Claude Code or Codex, or run the local reader directly.
+You can start in a project that has never used Atlas. No extra API key is required.
+The reader maps the code locally. Your current assistant can add descriptions and cited walkthroughs.
+
+| Goal | Claude Code plugin | Codex |
+| --- | --- | --- |
+| Explore the application | `/atlas:atlas` | `$atlas` |
+| Resolve installed TypeScript declarations | `/atlas:atlas --trusted-project` | `$atlas --trusted-project` |
+| Refresh descriptions and walkthroughs | `/atlas:atlas refresh` | `$atlas refresh` |
+| Trace a user action | `/atlas:atlas trace Place order` | `$atlas trace Place order` |
+| Review changes | `/atlas:atlas review` | `$atlas review` |
+| Share a guide for team review | `/atlas:atlas share` | `$atlas share` |
+| Build the original HTML and model | `/atlas:atlas export` | `$atlas export` |
+| Stop the reader | `/atlas:atlas stop` | `$atlas stop` |
+
+[Install Atlas](#install) or try it directly from this checkout with Node 26.
+
+```sh
+npm ci --ignore-scripts
+node skills/atlas/auto.mjs open --root ../your-project
+```
+
+Atlas opens and pairs your default browser. Use `--no-browser` for manual pairing. The overview
+shows features, entry points and dependencies. **Structure** opens the searchable tree.
+**Diagram** switches between the guided map, current code and **Original Atlas** when an export exists.
+**Review** compares revisions, pending changes and task baselines. Repeat `--trusted-project` on
+each command for a trusted workspace. See [coverage and limitations](docs/local.md#installed-typescript-declarations).
+
+The guide stays private by default. An explicit `share` writes `.atlas/guide.json` and
+`.atlas/walkthroughs.json` for review. A teammate opening the same source can follow the guide
+without regenerating it. [Sharing and freshness](docs/local.md#share-a-guide)
+
+## The original Atlas export
+
+Ask for `export` in either host or use `/skill:atlas` in Pi. Your assistant groups the code by what it does.
+The builder adds real imports, database tables, outside services and Git history to an interactive HTML page.
 
 ![Opening the app, then the server, then one group](docs/drill.gif)
 
@@ -26,7 +61,7 @@ Hover for one line about any box. Drag boxes wherever you like; Atlas remembers 
 
 **Explore TypeScript functions and methods.** Set `"typescriptSymbols": true` in
 `.atlas/model.json` or pass `--typescript-symbols` for one build. The builder uses the
-mapped project's installed TypeScript compiler (tested with 5.9 and 6.0). In Structure, open a file marked
+bundled compiler with `--bundled-compiler`. Direct builds without that option use the mapped project’s installed compiler (tested with 5.9 and 6.0). In Structure, open a file marked
 **ƒ** and choose **Explore functions**. In the graph, double-click the file or press Enter. Select a declaration
 to see its callers, direct calls, JSX components and named event handlers. Follow a card
 into another file, open a line number in VS Code, or copy the browser URL to reopen the view.
@@ -75,42 +110,65 @@ gives you a prompt to paste.
 
 ## Install
 
-**Codex.** Install or update the entire [`skills/atlas`](skills/atlas) directory from this fork
-in `~/.codex/skills/atlas`. Pending changes work with the shared builder and viewer, without project scripts.
+Use Node.js 20 or newer. The bundles include TypeScript and the offline graph layout engine.
+Choose one distribution per profile. No install is needed in the project you want to explore.
 
-**Claude Code.**
+**Install from Git** with a single checkout of the bundled `release` branch.
 
-```
-/plugin marketplace add vitalist82/atlas
-/plugin install atlas@atlas
-```
-
-Then run `/atlas` in any repo (JS/TS, Java/Kotlin, Python, C/C++, Go, Salesforce Apex and LWC). Run it again later to refresh the map and history.
-
-Installing the plugin also turns on the Claude row. Start a new session afterwards, because hooks load when a
-session starts. From then on, each turn that changes code in a repo with an atlas (`.atlas/model.json`) is
-recorded, and the local `atlas.html` rebuilds itself. Repos without an atlas are ignored. To update the
-published copy, run `/atlas` again.
-
-**From a local clone.** Point Claude Code at the folder instead:
-
-```
-git clone https://github.com/vitalist82/atlas ~/atlas
-/plugin marketplace add ~/atlas
-/plugin install atlas@atlas
+```sh
+git clone --branch release --single-branch https://github.com/vitalist82/atlas.git atlas-release
+cd atlas-release
 ```
 
-**Skill only, without the plugin.** You can link `skills/atlas` into `~/.claude/skills/atlas` instead. You get
-`/atlas` but no hooks, so add them yourself with `/hooks`, or in `~/.claude/settings.json`:
+Choose one command pair for your assistant.
 
-```json
-"hooks": {
-  "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "node ~/atlas/skills/atlas/turn-hook.mjs start" }] }],
-  "Stop":             [{ "hooks": [{ "type": "command", "command": "node ~/atlas/skills/atlas/turn-hook.mjs stop" }] }]
-}
+```sh
+# Claude Code
+claude plugin marketplace add .
+claude plugin install atlas@atlas
+
+# Codex
+codex plugin marketplace add .
+codex plugin add atlas@atlas
 ```
 
-Don't install both the plugin and the linked skill, or `/atlas` will show up twice.
+Keep the clone in place. Start a new session in the project you want to explore and run
+`/atlas:atlas` in Claude Code or `$atlas` in Codex. See [updates](docs/distribution.md#updates).
+
+### Build from source
+
+From a source checkout on `main`, choose a fresh output directory.
+
+```sh
+npm ci --ignore-scripts
+npm run build -- out/team
+```
+
+**Claude Code** users can install the local marketplace with these commands.
+
+```sh
+claude plugin marketplace add ./out/team/marketplace
+claude plugin install atlas@atlas
+```
+
+**Codex** users can install the same marketplace with these commands.
+
+```sh
+codex plugin marketplace add ./out/team/marketplace
+codex plugin add atlas@atlas
+```
+
+Keep the marketplace directory in place and start a new session. To use a marketplace ZIP,
+extract it and substitute the directory containing `.agents` and `.claude-plugin` for `./out/team/marketplace`.
+You can also [install directly from Git](docs/distribution.md#install-a-published-release).
+
+Both plugins include read-only MCP tools. The Claude plugin also includes the original turn recorder
+for projects with `.atlas/model.json`. The recorder rebuilds the local HTML when a turn changes code.
+Ask for `export` again to refresh the published copy.
+
+**Skill only** users can copy the whole generated `out/team/skill/atlas` folder into `~/.claude/skills/`
+or `~/.codex/skills/`. Use `/atlas` in Claude Code or `$atlas` in Codex. This option skips hooks and MCP.
+See [setup and migration](docs/local.md) and [standalone CLI instructions](docs/distribution.md#standalone-cli).
 
 **In Pi.** The repo is also a [Pi](https://pi.dev) package (`package.json` → `pi`): the skill, plus an extension
 (`extensions/atlas.ts`) that does what the hooks do, so agent turns show up on the second row too.
@@ -130,7 +188,7 @@ Neither is pushed, and your branch, staged files and stash are never touched. To
 
 ## How it works
 
-- Claude writes `<repo>/.atlas/model.json`: the **meaning**. Boxes, 1–3 word names, ≤10-word summaries,
+- Your assistant writes `<repo>/.atlas/model.json`: the **meaning**. Boxes, 1–3 word names, ≤10-word summaries,
   which files each group owns (globs), outside services, people, and links code can't show.
 - `skills/atlas/build.mjs` adds the **facts**. It places every file, reads imports, finds tables and
   outside services, reads the last 100 commits, and writes `atlas.html` (the page), `index.json`
@@ -185,7 +243,7 @@ This example works without TypeScript indexing.
 
 Atlas checks each path against mapped files. Use an exact repo-relative path or a unique suffix within the
 group for entries, or within the whole project for steps. Each workflow needs a unique ID. See the
-[model guide](skills/atlas/SKILL.md#reading-paths) for alternatives, symbols and automatic suggestions.
+[model guide](skills/atlas/references/export.md#reading-paths) for alternatives, symbols and automatic suggestions.
 
 ## Try it on the demo
 
@@ -200,24 +258,14 @@ npx serve /tmp/shelf/.atlas        # then open the atlas.html it lists
 Open `atlas.html` directly from disk to browse Structure and Workflows offline. Full graph downloads ELK.js
 and fonts on first use. Serve the directory locally for diffs and source lookups, which use separate files.
 
-## Updating
+## Updates and releases
 
-Inside Claude Code, open `/plugin` and update Atlas there. From a terminal:
+See [installing and updating Atlas](docs/distribution.md), the [changelog](CHANGELOG.md)
+and [verification results](docs/local-verification.md). In Pi use `pi update --extensions` or
+`/reload` for a local path install.
 
-```
-claude plugin marketplace update atlas
-claude plugin update atlas@atlas
-```
-
-Then start a new session. See [CHANGELOG.md](CHANGELOG.md) for what changed.
-
-In Pi: `pi update --extensions` (a local path install picks up changes on `/reload`).
-
-## Releasing
-
-1. Raise `version` in `.claude-plugin/plugin.json` (and the same `version` in `package.json`, for Pi). Without this, people who already installed Atlas won't get the changes.
-2. Add an entry to `CHANGELOG.md`.
-3. Commit, then tag and push: `git tag v0.3.0 && git push origin main v0.3.0`.
+The [release workflow](.github/workflows/atlas.yml) verifies both plugins, the personal skill
+and the CLI on Windows, Linux and macOS. A matching version tag triggers publication after the checks pass.
 
 ## License
 

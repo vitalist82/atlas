@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Atlas · Local reader</title>
+    <link rel="stylesheet" href="reader.css" />
+    <script type="module" src="reader.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong class="brand">
+        <svg
+          width="26"
+          height="26"
+          viewBox="0 0 32 32"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.6"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M16 3 30 11 16 19 2 11Z" fill="currentColor" fill-opacity=".12" />
+          <path d="m2 17 14 8 14-8m-28 6 14 8 14-8" /></svg
+        >Atlas
+      </strong>
+      <span id="project"></span>
+      <nav></nav>
+      <p id="notice" role="status"></p>
+      <button id="theme">◐ Theme</button>
+    </header>
+    <form id="login" hidden>
+      <h1>Connect to Atlas</h1>
+      <label>One-time code from Atlas <input name="code" autocomplete="off" required /></label>
+      <button>Connect</button>
+    </form>
+    <dialog id="inspector">
+      <button id="dismiss">× Close</button>
+      <div id="excerpt"></div>
+    </dialog>
+    <main hidden>
+      <aside>
+        <input id="find" type="search" aria-label="Search" placeholder="Search actions, files, symbols   /" />
+        <div id="list"></div>
+      </aside>
+      <article>
+        <div id="crumb"></div>
+        <section id="detail"></section>
+      </article>
+    </main>
+  </body>
+</html>

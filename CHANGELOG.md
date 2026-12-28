@@ -1,7 +1,18 @@
 # Changelog
 
-Atlas follows the `version` in `.claude-plugin/plugin.json`. Claude Code uses it to decide whether there's an
-update, so raise it with every release (see "Releasing" in the README).
+The root package and both plugin manifests share a version. See [the release checklist](docs/distribution.md).
+
+## 1.0.0 - 2026-12-28
+
+- Built one shared Atlas skill and engine for Claude Code and Codex. The plugins include read-only MCP tools. The standalone CLI and personal skill include their runtime dependencies.
+- Added explicit team guide sharing, citation checks across checkouts and stale-guide detection. Existing models and private histories remain separate.
+- Added a release build, checksummed archives, offline installation tests and a Windows, Linux and macOS verification workflow.
+- Added `--trusted-project` to the live reader, CLI and shared skill. Atlas resolves installed TypeScript declarations, reports import coverage and refreshes the index when the declarations change. Isolated analysis remains the default.
+- Preserved callback parsing around masked form fields while keeping sensitive values redacted in evidence.
+- Unified the original Atlas and live Codex workflows in `$atlas`. The skill opens a cited overview, connects Structure and workflows to live source and action traces, and retains the original HTML builder, history and optional function maps.
+- Added an application overview, feature and dependency diagrams, clickable action paths and the original Atlas canvas to the local reader. Saved guides and diagrams are labelled separately from current code.
+- Atlas now opens and pairs the default browser automatically. Use `open --no-browser` or `open --json` for manual pairing.
+- Added an offline compiler index, live action tracing, revision comparisons and a private Codex package with optional MCP integration.
 
 ## 0.5.0 - 2026-12-23
 

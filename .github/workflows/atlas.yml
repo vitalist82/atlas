@@ -1,0 +1,114 @@
+name: Atlas verification and release
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Inspect source files for private material
+        if: runner.os == 'Linux'
+        run: |
+          node test/privacy.mjs
+          docker run --rm --network none --volume "$GITHUB_WORKSPACE:/repo:ro" \
+            ghcr.io/gitleaks/gitleaks@sha256:691af3c7c5a48b16f187ce3446d5f194838f91238f27270ed36eef6359a574d9 \
+            dir /repo --redact=100 --no-banner
+      - name: Install locked build dependencies
+        run: npm ci --ignore-scripts
+      - name: Check release version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - name: Run unit and smoke tests
+        run: npm test
+      - name: Assemble both marketplaces, the skill and the CLI
+        run: npm run build -- out/verified
+      - name: Install isolated host and browser test tools
+        run: |
+          tools="$RUNNER_TEMP/atlas-tools"
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$tools" \
+            @anthropic-ai/claude-code@2.1.358 @openai/codex@0.180.0 \
+            playwright@1.62.1 @modelcontextprotocol/sdk@1.32.3
+          node "$tools/node_modules/playwright/cli.js" install chromium
+      - name: Assemble the release archives
+        if: runner.os == 'Linux'
+        run: |
+          npm pack ./out/verified/cli --pack-destination out/verified --offline --ignore-scripts --silent
+          python3 distribution/archive.py out/verified
+          bash -n distribution/publish-marketplace.sh
+          bash test/release.sh out/verified/artifacts
+      - name: Verify native installs, offline CLI, browser, MCP and guide transfer
+        env:
+          ATLAS_TEST_MODULES: ${{ runner.temp }}/atlas-tools
+          ATLAS_NATIVE: "1"
+          ATLAS_BROWSER: "1"
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            npm run verify:dist -- out/verified/artifacts
+          else
+            npm run verify:dist -- out/verified
+          fi
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: runner.os == 'Linux'
+        with:
+          name: atlas-distributions
+          path: out/verified/artifacts/*
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: verify
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'vitalist82/atlas'
+    environment: release
+    concurrency: atlas-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: atlas-distributions
+          path: out/verified/artifacts
+      - name: Verify checksums and prepare the marketplace
+        working-directory: out/verified/artifacts
+        run: |
+          sha256sum --check SHA256SUMS
+          unzip -q atlas-marketplace-*.zip -d ../marketplace
+      - name: Advance the release branch
+        run: bash distribution/publish-marketplace.sh
+      - name: Publish GitHub release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/verified/artifacts/* --verify-tag --generate-notes
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        if: vars.ATLAS_PUBLISH_NPM == 'true'
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Publish scoped CLI with npm trusted publishing
+        if: vars.ATLAS_PUBLISH_NPM == 'true'
+        run: npm publish out/verified/artifacts/vitalist82-atlas-*.tgz --ignore-scripts --access public

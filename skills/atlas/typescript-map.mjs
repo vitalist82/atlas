@@ -51,7 +51,7 @@ function simpleName(ts, name) {
 }
 
 // Pick declarations with executable bodies. Interfaces and overload signatures have no implementation here.
-function definition(ts, node, wrapper) {
+export function definition(ts, node, wrapper) {
   if (!node.body) return;
   if (ts.isFunctionDeclaration(node)) return { name: node.name?.text || "default", kind: "function" };
   let host = node.parent;
@@ -83,7 +83,7 @@ function containerName(ts, node) {
   return "";
 }
 
-function symbolResolver(ts, checker) {
+export function symbolResolver(ts, checker) {
   function unalias(symbol) {
     return symbol && (symbol.flags & ts.SymbolFlags.Alias) ? checker.getAliasedSymbol(symbol) : symbol;
   }
@@ -168,8 +168,8 @@ function scanFile(ts, checker, resolver, source, file, map) {
   walk(source, "", undefined);
 }
 
-export function buildTypeScriptMap(repo, paths) {
-  const ts = loadTypeScript(repo);
+export function buildTypeScriptMap(repo, paths, { bundled = false } = {}) {
+  const ts = bundled ? createRequire(import.meta.url)("typescript") : loadTypeScript(repo);
   const files = [...paths].filter(p => /\.(?:tsx?|[mc]ts)$/i.test(p) && !/\.d\.[mc]?ts$/i.test(p));
   const symbols = [], sites = [], unresolved = [], declarationIds = new Map();
   const relative = (file) => path.relative(repo, file).split(path.sep).join("/");

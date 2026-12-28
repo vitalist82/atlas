@@ -66,6 +66,12 @@ body{background:var(--bg);color:var(--ink);font:14px/1.4 Inter,system-ui,sans-se
 .n.open b{display:inline;font-size:17px}
 .n.open .s{display:inline;margin-left:10px;-webkit-line-clamp:unset}
 .n.open .c{display:none}
+.live .n.open .s{display:inline-block;vertical-align:bottom;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live .n.can .s{padding-right:14px}
+.live .n.reviewed{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.live .n.reviewed:after{content:attr(data-changed);position:absolute;right:6px;top:-10px;background:var(--acc);color:var(--bg);padding:2px 6px;border-radius:4px;font:600 11px system-ui}
+.live .n.reviewed:not(.open):after{top:0;right:0}
+.live .n.reviewed:not(.open) b{padding-right:34px}
 .k-system{border:2px solid var(--line)}
 .k-container{border:1.5px solid var(--line)}
 .k-file{padding:8px 10px;border-color:color-mix(in srgb,var(--line) 28%,transparent);border-radius:6px}
@@ -273,7 +279,7 @@ edgeMode.onchange = () => {
   if (pos) renderEdges();
 };
 const KEY = "atlas:" + D.name;
-let open = new Set([D.root, ...D.open]);
+let open = new Set([D.root, ...(D.initial || D.open)]);
 // Boxes always start closed. What's remembered is where you put things: positions relative to the parent box.
 let placed = {};
 try { placed = JSON.parse(localStorage.getItem(KEY + ":placed") || "{}") || {}; } catch {}
@@ -409,7 +415,15 @@ function renderNodes() {
     el.style.setProperty("--heat", cg ? Math.min(1, Math.log10(1 + cg.add + cg.del) / Math.log10(1 + chgMax)).toFixed(2) : 0);
     el.className = `n k-${n.kind}${cg ? " chg" : ""}${cg?.added ? " added" : ""}${isOpen(id) ? " open" : ""}${canOpen(id) && !isOpen(id) ? " can" : ""}${fresh ? " new" : ""}${sel === id ? " sel" : ""}`;
     el.style.zIndex = chains.get(id).length;
-    if (n.symbolCount && (!cur || cg)) {
+    if (window.atlasLocalFile && (n.current || canOpen(id))) {
+      if (n.reviewCount) {
+        el.classList.add("reviewed");
+        el.dataset.changed = n.kind === "file" ? "Δ" : "Δ " + n.reviewCount;
+      }
+      el.tabIndex = 0;
+      el.setAttribute("role", "button");
+      el.setAttribute("aria-label", n.path || n.name);
+    } else if (n.symbolCount && (!cur || cg)) {
       el.tabIndex = 0;
       el.setAttribute("role", "button");
       el.setAttribute("aria-label", n.path + (cg ? ", show diff" : ", open function map"));
@@ -575,6 +589,7 @@ async function refresh(anchor, focus) {
   setTimeout(() => { svg.classList.remove("hide"); busy = false; }, 440);
 }
 function toggle(id) {
+  if (N.get(id).current && window.atlasLocalFile) { window.atlasLocalFile(id, !!N.get(id).reviewId); return; }
   if (N.get(id).symbolCount && !cur) { tip.classList.remove("on"); window.atlasFunctions.openFile(N.get(id).path); return; }
   if (N.get(id).kind === "table") { if (N.get(id).columns.length > TROWS) { wide.has(id) ? wide.delete(id) : wide.add(id); refresh(id); } return; }
   if (!canOpen(id)) return;
@@ -629,7 +644,7 @@ stage.addEventListener("pointercancel", up);
 stage.addEventListener("dblclick", (ev) => { const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(".n"); if (el) { const id = el.dataset.id; if (chg?.has(id) && N.get(id).kind === "file") { showDiff(N.get(id).path); return; } sel = null; toggle(id); } });
 stage.addEventListener("keydown", (ev) => {
   const id = ev.target.closest(".n")?.dataset.id;
-  if ((ev.key === "Enter" || ev.key === " ") && N.get(id)?.symbolCount) {
+  if ((ev.key === "Enter" || ev.key === " ") && (N.get(id)?.symbolCount || (window.atlasLocalFile && id))) {
     ev.preventDefault();
     if (chg?.has(id)) showDiff(N.get(id).path); else toggle(id);
   }
