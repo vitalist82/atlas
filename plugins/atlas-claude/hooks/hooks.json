@@ -1,0 +1,11 @@
+{
+  "description": "Atlas: record what each Claude turn changes in repos that have .atlas/model.json, and keep the page current.",
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/atlas/turn-hook.mjs\" start", "timeout": 15 }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/atlas/turn-hook.mjs\" stop", "timeout": 15 }] }
+    ]
+  }
+}
