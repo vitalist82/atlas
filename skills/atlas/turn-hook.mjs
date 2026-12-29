@@ -1,9 +1,8 @@
 #!/usr/bin/env node
-// Claude Code hook for Atlas. Records what each Claude turn changed, then rebuilds the page.
+// Claude Code and Pi record turns. Only the Pi extension requests automatic HTML rebuilds.
 //   UserPromptSubmit -> `turn-hook.mjs start`: snapshot the working tree, remember the prompt.
 //   Stop             -> `turn-hook.mjs stop`:  snapshot again; if anything changed, keep both snapshots
 //                       under refs/atlas/turns/<id>/{a,b} and log the turn in .git/atlas/turns.jsonl.
-//                       Rebuild the page (in the background) when a turn changed files or HEAD moved.
 // Snapshots are git trees written through a private index, so the real index, branch and stash are untouched,
 // and edits made any way (Edit, Write, Bash, moves) are caught. Only repos with .atlas/model.json are recorded.
 // Prints nothing (UserPromptSubmit output would reach Claude) and always exits 0.
@@ -58,9 +57,9 @@ function main() {
     git(["update-ref", `refs/atlas/turns/${id}/b`, b]);
     fs.appendFileSync(path.join(dir, "turns.jsonl"), JSON.stringify({ id, session: sid, t: new Date().toISOString(), started: st.started, prompt: st.prompt, a: st.a, b }) + "\n");
   }
-  if (changed || h !== st.head) {
+  if (process.argv[3] === "--pi-rebuild" && (changed || h !== st.head)) {
     const build = path.join(path.dirname(fileURLToPath(import.meta.url)), "build.mjs");
-      spawn(process.execPath, [build, model, "--bundled-compiler"], { cwd: top, detached: true, stdio: "ignore" }).unref();
+    spawn(process.execPath, [build, model, "--bundled-compiler"], { cwd: top, detached: true, stdio: "ignore" }).unref();
   }
   // a turn that continues (another Stop for the same prompt) counts from here
   fs.writeFileSync(stateF, JSON.stringify({ ...st, a: b, head: h }));

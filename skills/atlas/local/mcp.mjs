@@ -91,7 +91,7 @@ export async function protocol(fixed) {
       return respond({
         protocolVersion: ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"].includes(v) ? v : "2025-11-25",
         capabilities: { tools: {} },
-        serverInfo: { name: "atlas", version: "1.0.0" },
+        serverInfo: { name: "atlas", version: "1.0.1" },
       });
     }
     if (method === "ping") return respond({});

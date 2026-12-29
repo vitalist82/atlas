@@ -21,9 +21,9 @@ const runtime = path.resolve(
   process.argv.slice(2).find((arg) => !arg.startsWith("--")) ||
     fileURLToPath(new URL("../skills/atlas", import.meta.url))
 );
-const entry = fs.existsSync(path.join(runtime, "scripts/atlas.mjs"))
-  ? path.join(runtime, "scripts/atlas.mjs")
-  : path.join(runtime, "auto.mjs");
+const entry = ["skills/atlas/scripts/atlas.mjs", "scripts/atlas.mjs", "auto.mjs"]
+  .map((file) => path.join(runtime, file))
+  .find((file) => fs.existsSync(file));
 process.env.ATLAS_HOME = path.join(root, "cache");
 const mode = process.argv.includes("--trusted-project") ? ["--trusted-project"] : [];
 const workspaceArgs = ["--root", project, ...mode];
@@ -60,7 +60,8 @@ if (mode.length) {
   fs.writeFileSync(path.join(ambient, "index.d.ts"), "declare const blocked: boolean;");
 }
 const task = cli("snapshot", "--pin");
-const server = spawn(process.execPath, [entry, "open", ...workspaceArgs, "--json"], {
+assert.equal(cli("status").running, false);
+const server = spawn(process.execPath, [entry, ...workspaceArgs, "--json"], {
   stdio: ["ignore", "pipe", "inherit"],
   windowsHide: true,
 });
@@ -68,6 +69,11 @@ let browser, client;
 try {
   const [line] = await once(createInterface({ input: server.stdout }), "line");
   const { base, code } = JSON.parse(line);
+  const status = cli("status");
+  assert.equal(status.running, true);
+  assert.equal(status.workspace, task.workspace);
+  assert.equal(status.base, base);
+  assert.ok(!("code" in status));
   const manifest = path.join(runtime, fs.existsSync(path.join(runtime, ".mcp.json")) ? ".mcp.json" : "mcp.json");
   const settings = fs.existsSync(manifest)
     ? JSON.parse(fs.readFileSync(manifest, "utf8")).mcpServers.atlas
@@ -80,8 +86,10 @@ try {
     env: { ...process.env },
     stderr: "inherit",
   });
-  client = new Client({ name: "atlas-integration", version: "1.0.0" });
+  const { version } = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  client = new Client({ name: "atlas-integration", version });
   await client.connect(transport);
+  assert.equal(client.getServerVersion().version, version);
   assert.equal((await client.listTools()).tools.length, 6);
   const call = async (name, args = {}, fail = false) => {
     const r = await client.callTool({ name: "atlas_" + name, arguments: { workspace: task.workspace, ...args } });
@@ -116,6 +124,9 @@ try {
   await page.getByText("Connect", { exact: true }).click();
   const button = (name, host = page) => host.getByRole("button", { name, exact: true }).first();
   await button("Explore").waitFor();
+  const liveTabs = ["Explore", "Structure", "Diagram", "Workflows", "Review", "Files"];
+  assert.deepEqual(await page.locator("nav button").allTextContents(), liveTabs);
+  assert.ok(!fs.existsSync(path.join(project, ".atlas")));
   // Capture the system launcher argument, then have the test browser follow
   // it. No test should open a tab in the developer's personal browser.
   const stub = path.join(root, "browser.mjs");
@@ -139,13 +150,13 @@ try {
   const open = (...args) =>
     execFileSync(
       process.execPath,
-      ["--import", pathToFileURL(stub).href, entry, "open", ...workspaceArgs, ...args],
+      ["--import", pathToFileURL(stub).href, entry, ...args, ...workspaceArgs],
       {
         env: { ...process.env, TEST_LAUNCH: launch },
         encoding: "utf8",
       }
     );
-  assert.match(open("--no-browser"), /One-time code/);
+  assert.match(open("open", "--no-browser"), /One-time code/);
   assert.ok(!fs.existsSync(launch));
   assert.doesNotMatch(open(), /One-time code|launch-.*\.html/);
   const file = fileURLToPath(fs.readFileSync(launch, "utf8"));
@@ -156,6 +167,7 @@ try {
   await tab.goto(pathToFileURL(file).href, { waitUntil: "commit" });
   await button("Explore", tab).waitFor();
   assert.equal(tab.url(), base + "/");
+  assert.deepEqual(await tab.locator("nav button").allTextContents(), liveTabs);
   assert.ok(urls.includes(base + "/pair"));
   assert.ok(urls.every((url) => !new URL(url).search && !new URL(url).hash));
   assert.ok(!fs.existsSync(file));
@@ -372,10 +384,20 @@ try {
     edges: [],
   };
   fs.mkdirSync(path.join(project, ".atlas"), { recursive: true });
-  fs.writeFileSync(
-    path.join(project, ".atlas", "atlas.html"),
-    "<script>throw Error('untrusted script')</script><script>const DATA=" + JSON.stringify(legacy) + "</script>"
-  );
+  const exported = path.join(project, ".atlas", "atlas.html");
+  const original = "<script>throw Error('untrusted script')</script><script>const DATA=" + JSON.stringify(legacy) + "</script>";
+  fs.writeFileSync(exported, original);
+  const model = { name: "Do not rebuild", root: { id: "app", name: "App", paths: ["**"] } };
+  fs.writeFileSync(path.join(project, ".atlas", "model.json"), JSON.stringify(model));
+  assert.match(open(), /Opening Atlas at http:\/\/127\.0\.0\.1:/);
+  const reopened = await browser.newPage();
+  await reopened.goto(fs.readFileSync(launch, "utf8"), { waitUntil: "commit" });
+  await button("Explore", reopened).waitFor();
+  assert.equal(reopened.url(), base + "/");
+  assert.deepEqual(await reopened.locator("nav button").allTextContents(), liveTabs);
+  await reopened.close();
+  assert.equal(fs.readFileSync(exported, "utf8"), original);
+  assert.ok(!fs.existsSync(path.join(project, ".atlas", "index.json")));
   await page.reload();
   await page
     .locator(".guideLink")

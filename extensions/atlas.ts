@@ -1,5 +1,4 @@
-// Pi extension for Atlas. Does what hooks/hooks.json does for Claude Code: records what each agent turn
-// changed (in repos that have .atlas/model.json) and rebuilds the page. All the work stays in turn-hook.mjs.
+// Pi records turns like Claude Code and additionally refreshes Pi's default HTML view.
 //   prompt sent (before_agent_start) -> `turn-hook.mjs start`, awaited, so the snapshot comes before any edit
 //   run finished (agent_settled)     -> `turn-hook.mjs stop`: after retries and queued follow-ups, like Claude's Stop
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -26,7 +25,8 @@ function hasAtlas(cwd: string): boolean {
 function run(ev: "start" | "stop", payload: Record<string, unknown>): Promise<void> {
   return new Promise((done) => {
     let p;
-    try { p = spawn(NODE, [HOOK, ev], { cwd: String(payload.cwd), stdio: ["pipe", "ignore", "ignore"] }); } catch { return done(); }
+    const args = ev === "stop" ? [HOOK, ev, "--pi-rebuild"] : [HOOK, ev];
+    try { p = spawn(NODE, args, { cwd: String(payload.cwd), stdio: ["pipe", "ignore", "ignore"] }); } catch { return done(); }
     const timer = setTimeout(() => { p.kill(); done(); }, 20_000);
     const end = () => { clearTimeout(timer); done(); };
     p.on("close", end).on("error", end);

@@ -1,6 +1,7 @@
 # Atlas
 
-Run `atlas open --root .` inside a project. The browser opens automatically.
+Run `atlas` or `atlas open --root .` inside a project. The live reader opens automatically.
+Only `atlas export --root .` builds standalone HTML from an existing `.atlas/model.json`.
 Use `atlas scan --root . --json` to inspect coverage without a server.
 Add `--trusted-project` on each command for installed dependency declarations.
 Use `atlas stop --root .` in the same mode to shut down the reader.

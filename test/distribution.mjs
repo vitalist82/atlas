@@ -230,7 +230,7 @@ try {
     walkthroughs: [{ name: "Send", summary: "Delivery", steps: [claim, { ...claim, name: "Delivery" }] }],
   });
   left("share", ["--snapshot", saved.snapshot, "--guide-version", saved.guideVersion]);
-  // A tracked relative model can be rebuilt from either host without the target compiler.
+  // A tracked relative model can be rebuilt explicitly from either host without the target compiler.
   const model = {
     name: "Mailroom",
     typescriptSymbols: true,
@@ -256,15 +256,24 @@ try {
     [installed.claude, project, left],
     [installed.codex, clone, right],
   ]) {
+    const skill = path.join(dir, "skills/atlas");
+    const entry = path.join(skill, "scripts/atlas.mjs");
+    const instructions = fs.readFileSync(path.join(skill, "SKILL.md"), "utf8");
+    assert.match(instructions, /start Live Atlas first/);
+    assert.match(instructions, /Export only on explicit request/);
+    assert.ok(!fs.existsSync(path.join(root, ".atlas/atlas.html")));
     run(node, [
-      path.join(dir, "skills/atlas/build.mjs"),
-      path.join(root, ".atlas/model.json"),
-      "--bundled-compiler",
+      entry,
+      "export",
+      "--root",
+      root,
       "--no-history",
       "--no-pending",
       "--no-source",
       "--no-diffs",
     ]);
+    assert.ok(fs.existsSync(path.join(root, ".atlas/atlas.html")));
+    assert.ok(!fs.existsSync(path.join(root, ".atlas/source.json")));
     assert.equal(app("saved").diagram.name, "Mailroom");
     assert.equal(app("guide").sharedState, "current");
   }

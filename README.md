@@ -31,7 +31,12 @@ codex plugin add atlas@atlas
 ```
 
 Keep the clone in place. Start a new session **in your application** and run
-`/atlas:atlas` in Claude Code or `$atlas` in Codex. Atlas opens and pairs your default browser.
+`/atlas:atlas` in Claude Code or `$atlas` in Codex. Both open **Live Atlas** in your default browser,
+even if the project already contains a saved map.
+
+The live page at `http://127.0.0.1:<port>/` has **Explore**, **Structure**, **Diagram**, **Workflows**,
+**Review** and **Files**. If you see only **Structure** and **Workflows** in a local `atlas.html`
+file, run the command above in your project to open the live page.
 
 ## Common commands
 
@@ -67,7 +72,10 @@ without regenerating it. [Sharing and freshness](docs/local.md#share-a-guide)
 
 ## The original Atlas export
 
-Ask for `export` in either host or use `/skill:atlas` in Pi. Your assistant groups the code by what it does.
+Only `/atlas:atlas export` or `$atlas export` (or an explicit request for a standalone HTML export)
+creates or rebuilds the HTML in Claude Code or Codex. Opening Atlas, browsing diagrams and
+refreshing a guide leave the export untouched. In Pi use `/skill:atlas`.
+Your assistant groups the code by what it does.
 The builder adds real imports, database tables, outside services and Git history to an interactive HTML page.
 
 ![Opening the app, then the server, then one group](docs/drill.gif)
@@ -120,7 +128,7 @@ in green, removed ones dashed. "Open changes" opens just the boxes needed to sho
 ![A range of five commits, one level open](docs/range.png)
 
 **Review recorded turns.** In Git projects with `.atlas/model.json`, the Claude Code plugin
-records changes between the start and end of a turn and rebuilds the local page. Select a mark
+records changes between the start and end of a turn. Run `/atlas:atlas export` to include new turns. Select a mark
 on the purple timeline to see changes during that turn, including edits made from the shell.
 If Git ignores the entire `.atlas/` directory, the recorder can miss turns on Windows.
 **The exported HTML can include prompt text.** [Check what the page contains before sharing it](#before-sharing-a-map).
@@ -177,15 +185,14 @@ extract it and substitute the directory containing `.agents` and `.claude-plugin
 You can also [install directly from Git](docs/distribution.md#install-a-published-release).
 
 Both plugins include read-only MCP tools. The Claude plugin also includes the original turn recorder
-for projects with `.atlas/model.json`. The recorder rebuilds the local HTML when a turn changes code.
-Ask for `export` again to refresh the published copy.
+for projects with `.atlas/model.json`. The recorder leaves the HTML untouched until you request another export.
 
 **Skill only** users can copy the whole generated `out/team/skill/atlas` folder into `~/.claude/skills/`
 or `~/.codex/skills/`. Use `/atlas` in Claude Code or `$atlas` in Codex. This option skips hooks and MCP.
 See [setup and migration](docs/local.md) and [standalone CLI instructions](docs/distribution.md#standalone-cli).
 
 **In Pi.** The repo is also a [Pi](https://pi.dev) package (`package.json` → `pi`): the skill, plus an extension
-(`extensions/atlas.ts`) that does what the hooks do, so agent turns show up on the second row too.
+(`extensions/atlas.ts`) that records turns and automatically rebuilds Pi's local HTML after edits.
 
 ```
 pi install git:github.com/vitalist82/atlas     # or a local clone: pi install ~/src/atlas
@@ -206,7 +213,7 @@ To clear the local turn records and snapshots, run this from the repository root
 rm -r .git/atlas && git for-each-ref --format='%(refname)' refs/atlas/turns/ | xargs -n1 git update-ref -d
 ```
 
-## How it works
+## How the HTML export works
 
 - Your assistant writes `<repo>/.atlas/model.json`: the **meaning**. Boxes, 1–3 word names, ≤10-word summaries,
   which files each group owns (globs), outside services, people, and links code can't show.
@@ -220,7 +227,7 @@ rm -r .git/atlas && git for-each-ref --format='%(refname)' refs/atlas/turns/ | x
   `viewer.html`. The two views share the same tree, edges and optional function map.
 
 ```
-node skills/atlas/build.mjs <repo>/.atlas/model.json --summary    # also: --commits N, --since DATE, --no-pending, --no-history
+node skills/atlas/scripts/atlas.mjs export --root <repo> --summary    # also: --commits N, --since DATE, --no-pending, --no-history
 ```
 
 ### Before sharing a map
@@ -243,7 +250,7 @@ in the model and omit `--typescript-symbols`.
 
 These options still map working files, names, summaries derived from comments and any enabled
 declaration details. Use a clean checkout if uncommitted changes must stay private. Recheck
-the HTML just before sharing because an automatic rebuild can restore history. Share only the
+the HTML just before sharing because a later export or Pi's automatic rebuild can restore history. Share only the
 files you reviewed from this build. An older `diffs.json` can remain in the output folder.
 
 ### Guide readers through a project

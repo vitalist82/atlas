@@ -1,12 +1,12 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "atlas",
-  "description": "Atlas: a drill-down map of any codebase",
+  "description": "Live Atlas maps your project in a local browser.",
   "owner": { "name": "Robi Moller" },
   "plugins": [
     {
       "name": "atlas",
-      "description": "See any codebase as nested boxes you open in place, with arrows and gateways between them.",
+      "description": "Open Live Atlas to explore diagrams, follow workflows and review changes.",
       "source": {
         "source": "git-subdir",
         "url": "vitalist82/atlas",

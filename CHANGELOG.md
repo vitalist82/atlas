@@ -2,8 +2,11 @@
 
 The root package and both plugin manifests share a version. See [the release checklist](docs/distribution.md).
 
-## Unreleased
+## 1.0.1 - 2026-12-29
 
+- Default Claude Code, Codex and the CLI to Live Atlas. Standalone HTML requires an explicit export. Claude turn recording no longer triggers automatic rebuilds.
+- Add `atlas status` to check the running reader and `atlas export` to build a standalone page from an existing model.
+- Document how to recognize the live reader and update both plugins from a local marketplace clone.
 - Limit release verification to Windows and Linux.
 
 ## 1.0.0 - 2026-12-28

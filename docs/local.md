@@ -12,9 +12,11 @@ Use `$atlas` in Codex. Substitute `/atlas:atlas` in the Claude Code plugin or `/
 | `$atlas open only the live map, without generating a guide` | Opens the live index without interpretation. |
 | `$atlas explain why the selected action is disabled` | Uses the reference from **Ask about this**. |
 | `$atlas review pending changes` | Compares the working tree with HEAD. Ask to pin before edits to review a specific task. |
-| `$atlas build the original HTML with a Git timeline and TypeScript function map` | Creates or refreshes the project model and full original export. |
+| `$atlas export` | Creates or refreshes the standalone HTML and project model. You can request a Git timeline or TypeScript function map with the export. |
 | `$atlas share` | Writes the current guide for review in a second checkout. |
 | `$atlas stop` | Stops the local reader in the selected mode. |
+
+Both hosts default to the live reader. A previous model, a saved HTML file, or a request for a diagram or walkthrough never triggers a new export. Use **Diagram → Original Atlas** to view a saved map inside the live reader. Request `export` explicitly to rebuild it.
 
 ## First run
 
@@ -31,7 +33,9 @@ node skills/atlas/auto.mjs open --root ../your-project
 
 You can also run `node plugins/atlas/auto.mjs open --root /path/to/your-project` from the extracted marketplace. Leave the service running in its terminal. Use Ctrl+C or the same command with `stop` in another terminal. An idle service shuts down after 30 minutes.
 
-`open` launches your default browser and pairs the tab automatically. Running it again opens another authorized tab on the same local service. A private temporary HTML file submits a single-use code to the loopback reader. Atlas removes the file after pairing, on normal shutdown or after two minutes. The URL contains no credential. The reader stores its session in the tab and the theme in browser preferences.
+To check the launch, use `status --root /path/to/your-project --json` with the same launcher and dependency mode. A live reader reports `running: true` and its local address in `base`. If it reports `running: false`, run `open` again.
+
+`open` is the default when you omit the command. It launches your default browser and pairs the tab automatically. Running it again opens another authorized tab on the same local service. A private temporary HTML file submits a single-use code to the loopback reader. Atlas removes the file after pairing, on normal shutdown or after two minutes. The URL contains no credential. The reader stores its session in the tab and the theme in browser preferences.
 
 To choose another browser, including the [desktop browser](https://learn.chatgpt.com/docs/browser?surface=app), add `--no-browser`. Open the printed address there and enter the code within two minutes. Use this option if the system opens HTML files in an editor or automatic pairing is blocked. `open --json` also skips browser launch and returns the address and code for automation. Keep manual pairing output private.
 

@@ -1,6 +1,8 @@
 # Original Atlas export
 
-Use this workflow for the original model and HTML files. All tool and example paths below are relative to the **skill root** (the parent of this references directory). Use the bundled builder. Keep the project model, optional workflows and generated files together.
+In Claude Code and Codex, follow these steps only when the user explicitly requests a standalone HTML export or rebuild. For any ordinary launch, diagram, walkthrough or guide refresh, return to the [live workflow](../SKILL.md). An existing model never authorizes a rebuild. Pi keeps its separate `/skill:atlas` workflow.
+
+All tool and example paths below are relative to the **skill root** (the parent of this references directory). Keep the project model, optional workflows and generated files together.
 
 Help the person find the first file to read, follow a real action and understand what a change might affect.
 The page opens in **Structure** with a searchable tree, entry files and connections for the selection.
@@ -52,11 +54,11 @@ The bundle includes these files.
      Write all of them for repos under ~150 files. For bigger repos, cover the containers people will open first.
 4. **Build and check:**
    ```
-   node <skill dir>/build.mjs <repo>/.atlas/model.json --summary
+   node "<skill dir>/scripts/atlas.mjs" export --root "<repo>" --summary
    ```
-   Add `--bundled-compiler` to use Atlas's compiler if the model enables TypeScript
-   function maps. This avoids executing a dependency from the project. The original CLI keeps
-   project compiler resolution by default. Review outputs locally before opening or sharing them.
+   The export command uses Atlas's bundled compiler for TypeScript function maps.
+   In Pi's source installation use `node "<skill dir>/build.mjs" "<repo>/.atlas/model.json" --summary` instead.
+   Review outputs locally before opening or sharing them.
    Repeat until **0 unplaced** and no warnings you can't explain. Read the `connections` list. It should
    tell the story you meant: frontend → server → database, jobs → outside services. If a group connects to
    everything, split it or make it quiet. Review the groups with more than 35 directly owned files.
@@ -95,9 +97,9 @@ build with `--no-source --no-diffs`.
 **Recorded turns.** In Git projects with `.atlas/model.json`, the Claude Code plugin takes snapshots at
 the start and end of each turn. The hook keeps changed snapshots under `refs/atlas/turns/` and up to
 500 characters of each recorded prompt in `.git/atlas/turns.jsonl`. With history enabled, the builder
-embeds the recorded text in the HTML for the purple timeline. The hook rebuilds the local page when
-files change or HEAD moves. This can restore history after a manual build with `--no-history`.
-Recheck the file before sharing. Pi uses the same hook through `extensions/atlas.ts`.
+embeds the recorded text in the HTML for the purple timeline on the next explicit export.
+Only Pi's extension requests automatic rebuilds after edits or a change to HEAD.
+In Pi these rebuilds can restore history after a manual build with `--no-history`. Recheck the file before sharing.
 
 **Asking Claude:** right-clicking a box offers Explain / How does it connect / What's risky / Ask a question.
 The page sends Claude the map around that box and available source excerpts. **Explain this change** also

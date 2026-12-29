@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { pathToFileURL } from "node:url";
 import { execFileSync } from "node:child_process";
 import { workspace, inventory } from "../skills/atlas/local/inventory.mjs";
 import { build, index, query } from "../skills/atlas/local/core.mjs";
@@ -775,6 +776,62 @@ test("standalone skill works from an unrelated project without MCP and leaves th
   assert.throws(() => execFileSync(process.execPath, ["codex/package.mjs", dir, "--skill"], { stdio: "pipe" }));
 });
 
+test("Claude records edits without scheduling an HTML rebuild, even with an existing model", (t) => {
+  const { root, box, write, git } = fixture(t);
+  git("init", "-q");
+  write("app.ts", "export const version = 1;");
+  git("add", ".");
+  git("commit", "-qm", "Initial version");
+  write(".atlas/model.json", "{}");
+  write(".atlas/atlas.html", "saved export");
+  // Observe detached launches synchronously instead of racing a background build.
+  const preload = path.join(box, "observe.mjs");
+  fs.writeFileSync(preload, `
+    import child from "node:child_process";
+    import { syncBuiltinESMExports } from "node:module";
+    child.spawn = () => { process.stdout.write("scheduled build"); return { unref() {} }; };
+    syncBuiltinESMExports();
+  `);
+  const hook = ["--import", pathToFileURL(preload).href, "skills/atlas/turn-hook.mjs"];
+  const run = (event, ...args) =>
+    execFileSync(process.execPath, [...hook, event, ...args], {
+      input: JSON.stringify({ cwd: root, session_id: "a", prompt: "Edit the app" }),
+      encoding: "utf8",
+    });
+  run("start");
+  write("app.ts", "export const version = 2;");
+  assert.equal(run("stop"), "");
+  assert.ok(fs.existsSync(path.join(root, ".git/atlas/turns.jsonl")));
+  assert.equal(fs.readFileSync(path.join(root, ".atlas/atlas.html"), "utf8"), "saved export");
+  run("start");
+  write("app.ts", "export const version = 3;");
+  assert.equal(run("stop", "--pi-rebuild"), "scheduled build");
+});
+
+test("only explicit export can use the project model, and invalid destinations are refused", (t) => {
+  const { root, box, write } = fixture(t);
+  const run = (...args) =>
+    execFileSync(process.execPath, ["skills/atlas/scripts/atlas.mjs", ...args, "--root", root], {
+      stdio: "pipe",
+      encoding: "utf8",
+    });
+  assert.match(run("--help"), /live reader/);
+  assert.equal(JSON.parse(run("status", "--json")).running, false);
+  assert.throws(() => run("export"), /requires a local .atlas\/model.json/);
+  assert.ok(!fs.existsSync(path.join(root, ".atlas")));
+  write(".atlas/model.json", JSON.stringify({ repo: "../.." }));
+  assert.throws(() => run("open", "export"), /one Atlas command/);
+  assert.throws(() => run("export"), /selected project/);
+  write(".atlas/model.json", JSON.stringify({ workflows: "../outside.json" }));
+  assert.throws(() => run("export"), /local workflow file/);
+  write(".atlas/model.json", "{}");
+  assert.throws(() => run("export", "--since=--out"), /Invalid value/);
+  write("../original.html", "untouched");
+  fs.linkSync(path.join(box, "original.html"), path.join(root, ".atlas/atlas.html"));
+  assert.throws(() => run("export"), /Unsafe export destination/);
+  assert.equal(fs.readFileSync(path.join(box, "original.html"), "utf8"), "untouched");
+});
+
 test("one skill builds the original Git and function maps and reopens their structure beside live changes", async (t) => {
   const { root, box, ws, write, git } = fixture(t);
   const dir = path.join(box, "portable");
@@ -802,7 +859,7 @@ test("one skill builds the original Git and function maps and reopens their stru
     ],
   };
   write(".atlas/model.json", JSON.stringify(model));
-  run("build.mjs", ".atlas/model.json", "--bundled-compiler", "--summary");
+  run("scripts/atlas.mjs", "export", "--summary");
   const html = fs.readFileSync(path.join(root, ".atlas/atlas.html"), "utf8");
   const original = JSON.parse(html.match(/const DATA=(.*?)<\/script>/s)[1]);
   assert.equal(original.history.commits.length, 1);

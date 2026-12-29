@@ -5,7 +5,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-for f in "$root"/skills/atlas/*.mjs "$root"/skills/atlas/local/*.mjs "$root"/distribution/*.mjs "$root"/demo/*.mjs; do node --check "$f"; done
+for f in "$root"/skills/atlas/*.mjs "$root"/skills/atlas/scripts/*.mjs "$root"/skills/atlas/local/*.mjs "$root"/distribution/*.mjs "$root"/demo/*.mjs; do node --check "$f"; done
 
 mkdir -p "$tmp/.atlas"
 repo="$(cd "$root" && node -p 'JSON.stringify(process.cwd())')"

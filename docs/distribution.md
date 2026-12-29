@@ -26,7 +26,7 @@ claude plugin marketplace add vitalist82/atlas
 claude plugin install atlas@atlas
 ```
 
-Start a new session and use `/atlas:atlas`. The Claude plugin includes the original turn hooks in projects that have an explicit `.atlas/model.json`. Use the personal skill for `/atlas` without hooks.
+Start a new session and use `/atlas:atlas` for Live Atlas. Only `/atlas:atlas export` builds the HTML. The Claude plugin records turns in projects with an explicit `.atlas/model.json` for the next export. Use the personal skill for `/atlas` without hooks.
 
 **Codex**
 
@@ -35,7 +35,7 @@ codex plugin marketplace add vitalist82/atlas --ref release
 codex plugin add atlas@atlas
 ```
 
-Start a new conversation and use `$atlas`. The standard Codex plugin excludes automatic hooks. Both plugins register optional read-only MCP tools. The skill also works through its bundled CLI.
+Start a new conversation and use `$atlas` for Live Atlas. Use `$atlas export` to build the HTML. The standard Codex plugin excludes automatic hooks. Both plugins register optional read-only MCP tools. The skill also works through its bundled CLI.
 
 ## Updates
 
@@ -64,7 +64,7 @@ Use the CLI when you want the live map, search, trace and change review without 
 From the directory containing the tarball, select a tools directory outside the project. Substitute the current version and project path.
 
 ```sh
-npm install --offline --ignore-scripts --no-audit --no-fund --prefix ./atlas-tools ./vitalist82-atlas-1.0.0.tgz
+npm install --offline --ignore-scripts --no-audit --no-fund --prefix ./atlas-tools ./vitalist82-atlas-1.0.1.tgz
 npm exec --offline --prefix ./atlas-tools -- atlas open --root ../your-project
 ```
 
@@ -89,7 +89,7 @@ Set `ATLAS_NATIVE=1` to exercise real install and update commands in temporary p
 
 ## Release checklist
 
-1. Run `node test/privacy.mjs` after staging. Review the staged diff and commit messages for private information. CI also scans the source with Gitleaks. Keep `package.json`, `package-lock.json`, `.claude-plugin/plugin.json` and `codex/plugin.json` at the same stable `MAJOR.MINOR.PATCH` version. Update [the changelog](../CHANGELOG.md). Check the local build and both CI results.
+1. Run `node test/privacy.mjs` after staging. Review the staged diff and commit messages for private information. CI also scans the source with Gitleaks. Keep `package.json`, `package-lock.json`, `.claude-plugin/plugin.json`, `codex/plugin.json` and the server version in `skills/atlas/local/mcp.mjs` at the same stable `MAJOR.MINOR.PATCH` version. Update [the changelog](../CHANGELOG.md). Check the local build and both CI results.
 2. Configure the GitHub `release` environment and permissions for the repository's release maintainers. Reserve the `release` branch for generated files. For optional npm publication, configure trusted publishing for `@vitalist82/atlas`, repository `vitalist82/atlas`, workflow `atlas.yml` and environment `release`. Set repository variable `ATLAS_PUBLISH_NPM=true` only after the package is ready.
 3. When authorized to publish, push a matching `vMAJOR.MINOR.PATCH` tag in the source repository. Pull requests, branch pushes and manual verification runs cannot publish. A tag mismatch or any failing platform blocks the release job.
 4. The release job checks the downloaded build's hashes, advances the marketplace branch without a force push and attaches both ZIPs, the npm tarball and checksums to the GitHub release. It publishes the tested tarball to npm only when enabled. Verify the release assets and an installation from Git. If a release fails partway, check which outputs already exist before retrying. Never move a published tag to different code.
