@@ -1,4 +1,4 @@
 interface:
   display_name: "Atlas"
-  short_description: "Map an app, follow workflows and review live changes"
-  default_prompt: "Use $atlas to open this project and show its architecture, walkthroughs and live changes."
+  short_description: "Open Live Atlas to explore code and review changes"
+  default_prompt: "Use $atlas to start Live Atlas for this project in my browser. Show its architecture, walkthroughs and live changes."

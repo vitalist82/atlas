@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "atlas",
-  "version": "1.0.0",
-  "description": "Explore architecture and walkthroughs, trace actions, review live changes and build the original Atlas export.",
+  "version": "1.0.1",
+  "description": "Open Live Atlas in the browser to explore diagrams, follow workflows and review changes. Use $atlas export for standalone HTML.",
   "extensions": {
     "com.openai": {
       "interface": {

@@ -45,18 +45,26 @@ for (const k of [
 ])
   options[k] = { type: "boolean" };
 async function main() {
+  // Export is a separate, local-only command. Never infer it from project files,
+  // live reader requests or a failed launch.
+  if (process.argv[2] === "export") {
+    const { exportHtml } = await import("./scripts/export.mjs");
+    return exportHtml(process.argv.slice(3));
+  }
   const {
     values,
-    positionals: [cmd],
+    positionals: [cmd = "open", ...extra],
   } = parseArgs({ options, allowPositionals: true });
-  if (!cmd || values.help)
+  if (values.help)
     return console.log(
-      "atlas open|scan|guide|guide-view|publish|share|search|inspect|evidence|trace|compare|snapshot|report|authorize|mcp|stop --root FOLDER [--json] [--query TEXT] [--id ID]\n" +
+      "atlas [open|status|scan|guide|guide-view|publish|share|search|inspect|evidence|trace|compare|snapshot|report|authorize|mcp|stop] --root FOLDER [--json] [--query TEXT] [--id ID]\n" +
+        "With no command, Atlas opens the live reader. Use atlas export --root FOLDER to build standalone HTML from .atlas/model.json.\n" +
         "share --snapshot ID --guide-version ID writes .atlas/guide.json and walkthroughs.json. Include --shared-version ID to replace a reviewed pair.\n" +
         "guide returns a source brief. publish reads a cited guide as JSON on stdin.\n" +
         "open launches the default browser. Use --no-browser or --json for manual pairing.\n" +
         "Use --trusted-project on each command for installed dependency types in the live workspace."
     );
+  if (extra.length) throw Error("Use one Atlas command with --root FOLDER");
   const { root, json, "trusted-project": trustedProject, ...args } = values;
   if (cmd === "mcp") {
     const { protocol } = await import("./local/mcp.mjs");
@@ -99,6 +107,11 @@ async function main() {
         if (browser) console.error("Could not launch the browser. Use manual pairing.");
         return console.log("Open " + result.base + "\nOne-time code (2 min) " + result.code + "\n" + stop);
       }
+    } else if (cmd === "status") {
+      // A one-shot CLI process can answer guide queries even when no reader is running.
+      result = lock.request
+        ? { ...(await lock.request("status")), running: true, base: lock.base }
+        : { workspace: ws.key, running: false };
     } else if (cmd === "stop" && !lock.request) result = { stopped: false };
     else result = await (lock.request || engine(ws).request)(cmd, args);
     console.log(JSON.stringify(result, null, json ? 0 : 2));
